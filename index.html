@@ -253,7 +253,7 @@
     return jsonp('https://docs.google.com/spreadsheets/d/' + CFG.sheet + '/gviz/tq')
       .then(function(d){
         var rows = (d && d.table && d.table.rows) ? d.table.rows : [];
-        var srv = [];
+        var srv = [], sseen = {};
         rows.forEach(function(r){
           var cell = r && r.c ? r.c[1] : null;
           var v = cell ? cell.v : null;
@@ -261,6 +261,8 @@
           var ev;
           try{ ev = JSON.parse(v); }catch(e){ return; }
           if(!ev || !ev.u || !ev.k) return;
+          if(sseen[ev.u]) return;
+          sseen[ev.u] = 1;
           ev.srv = 1; delete ev.at; delete ev.try;
           srv.push(ev);
         });
@@ -297,10 +299,12 @@
       if(e.k === 'name'){ var g = Math.round(Number(e.c)); if(g >= 1 && g <= NG) names[g] = String(e.n || ''); }
       else if(e.k === 'del' && e.d) dels[e.d] = 1;
     }
+    var seenAdd = {};
     for(i = lastClear + 1; i < LOG.length; i++){
       var ev = LOG[i];
       if(ev.k !== 'add') continue;
-      if(dels[ev.u]) continue;
+      if(dels[ev.u] || seenAdd[ev.u]) continue;
+      seenAdd[ev.u] = 1;
       var n = normalize(ev);
       if(n) adds.push(n);
     }
