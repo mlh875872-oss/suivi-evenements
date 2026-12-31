@@ -34,6 +34,9 @@
   .msg{min-height:18px;margin:9px 0 0;font-size:13px;color:var(--teal)}
   .msg.err{color:var(--red)}
   #summary{color:var(--dim);font-size:12px;margin:0 0 12px;text-align:center}
+  .seg{display:flex;background:#0b0e13;border:1px solid var(--line);border-radius:11px;padding:3px;gap:2px}
+  .seg button{border:0;background:transparent;color:var(--dim);font-size:12px;font-weight:600;padding:7px 10px;border-radius:8px;cursor:pointer}
+  .seg button.on{background:var(--gold);color:#1a1200}
   .gcard{padding:12px 12px 10px}
   .gcard.flash{border-color:var(--gold);box-shadow:0 0 0 2px rgba(232,182,76,.22)}
   .head{display:flex;align-items:center;gap:9px;margin-bottom:8px}
@@ -92,6 +95,16 @@
 
 <p id="summary">0 point au total</p>
 
+<section class="card" style="padding:10px 12px">
+  <div class="head" style="margin:0">
+    <h2>Axe des courbes</h2>
+    <div class="seg">
+      <button id="mTime" class="on" type="button">Par date</button>
+      <button id="mHour" type="button">Par heure du jour</button>
+    </div>
+  </div>
+</section>
+
 <div id="cards"></div>
 
 <section class="card">
@@ -139,7 +152,9 @@
   var NG = 7;
   var COLORS = ['#e8b64c','#4fd1c5','#f87171','#8ab4f8','#c084fc','#facc15','#34d399'];
   var state = load();
+  var mode = 'date';
   var sha = null;
+  try{ var savedMode = localStorage.getItem('courbe-mode'); if(savedMode === 'hour' || savedMode === 'date') mode = savedMode; }catch(e){}
   var cards = {};
 
   function q(sel, root){ return (root || document).querySelector(sel); }
@@ -440,10 +455,46 @@
     }
   }
 
-  function chartSvg(pts, color){
+  function hourChart(pts, color){
+    var W = 340, H = 176, PL = 32, PR = 14, PT = 14, PB = 32;
+    var iw = W - PL - PR, ih = H - PT - PB;
+    var counts = [], k;
+    for(k = 0; k < 24; k++) counts.push(0);
+    pts.forEach(function(p){ counts[p.t.getHours()]++; });
+    var maxC = Math.max.apply(null, counts);
+    var step = 1, cand = [1,2,5,10,20,50,100,200];
+    for(var ci = 0; ci < cand.length; ci++){ step = cand[ci]; if(maxC / step <= 4) break; }
+    var top = Math.max(Math.ceil(maxC / step) * step, step);
+    var s = '', v, y;
+    function Y(val){ return PT + ih - (val / top) * ih; }
+    function X(h){ return PL + iw * ((h + 0.5) / 24); }
+    for(v = 0; v <= top + 1e-9; v += step){
+      y = Y(v);
+      s += '<line x1="' + PL + '" x2="' + (PL+iw) + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) + '" stroke="#242b36" stroke-width="1"/>';
+      s += '<text x="' + (PL-7) + '" y="' + (y+4).toFixed(1) + '" fill="#8f9cb1" font-size="10" text-anchor="end">' + v + '</text>';
+    }
+    var d = '';
+    for(k = 0; k < 24; k++) d += (k ? ' L' : 'M') + X(k).toFixed(1) + ' ' + Y(counts[k]).toFixed(1);
+    s += '<path d="' + d + ' L' + X(23).toFixed(1) + ' ' + (PT+ih) + ' L' + X(0).toFixed(1) + ' ' + (PT+ih) + ' Z" fill="' + rgba(color, .12) + '"/>';
+    s += '<path d="' + d + '" fill="none" stroke="' + color + '" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>';
+    for(k = 0; k < 24; k++){
+      if(!counts[k]) continue;
+      var cx = X(k), cy = Y(counts[k]);
+      s += '<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="3.6" fill="' + color + '" stroke="' + color + '" stroke-width="2">' +
+           '<title>' + esc(counts[k] + (counts[k] > 1 ? ' points' : ' point') + ' à ' + k + 'h') + '</title></circle>';
+    }
+    s += '<line x1="' + PL + '" x2="' + (PL+iw) + '" y1="' + (PT+ih) + '" y2="' + (PT+ih) + '" stroke="#242b36"/>';
+    [0,6,12,18,23].forEach(function(hh){
+      s += '<text x="' + X(hh).toFixed(1) + '" y="' + (H-12) + '" fill="#8f9cb1" font-size="10" text-anchor="middle">' + hh + 'h</text>';
+    });
+    return '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Points par heure du jour">' + s + '</svg>';
+  }
+
+  function chartSvg(pts, color, view){
+    if(!pts.length) return '<div class="empty">La courbe apparaîtra au premier point.</div>';
+    if(view === 'hour') return hourChart(pts, color);
     var W = 340, H = 176, PL = 32, PR = 14, PT = 14, PB = 32;
     var iw = W - PL - PR, ih = H - PT - PB, n = pts.length;
-    if(!n) return '<div class="empty">La courbe apparaîtra au premier point.</div>';
     var step = 1;
     var cand = [1,2,5,10,20,50,100,200,500,1000,2000,5000];
     for(var ci = 0; ci < cand.length; ci++){ step = cand[ci]; if(n / step <= 4) break; }
@@ -498,10 +549,10 @@
       var pts = evsOf(g), c = cards[g];
       if(!c) continue;
       c.count.textContent = pts.length + (pts.length > 1 ? ' pts' : ' pt');
-      c.chart.innerHTML = chartSvg(pts, COLORS[g-1]);
-      c.note.textContent = pts.length
-        ? ('Ça commence le ' + fmtDate(pts[0].t) + ' à ' + fmtTime(pts[0].t) + '.')
-        : '';
+      c.chart.innerHTML = chartSvg(pts, COLORS[g-1], mode);
+      c.note.textContent = !pts.length ? '' : (mode === 'hour'
+        ? ('Nombre de points par heure du jour (0h → 23h).')
+        : ('Ça commence le ' + fmtDate(pts[0].t) + ' à ' + fmtTime(pts[0].t) + '.'));
     }
     renderList();
   }
@@ -557,6 +608,15 @@
   }
 
   /* ---------- UI ---------- */
+  function setMode(m){
+    mode = (m === 'hour') ? 'hour' : 'date';
+    try{ localStorage.setItem('courbe-mode', mode); }catch(e){}
+    q('#mTime').classList.toggle('on', mode === 'date');
+    q('#mHour').classList.toggle('on', mode === 'hour');
+    render();
+  }
+  q('#mTime').addEventListener('click', function(){ setMode('date'); });
+  q('#mHour').addEventListener('click', function(){ setMode('hour'); });
   q('#add').addEventListener('click', add);
   q('#num').addEventListener('keydown', function(ev){ if(ev.key === 'Enter'){ ev.preventDefault(); add(); } });
   q('#undo').addEventListener('click', function(){
@@ -605,7 +665,7 @@
 
   /* ---------- démarrage ---------- */
   buildCards();
-  render();
+  setMode(mode);
   refreshGhUi();
   if(token()){
     pull().then(function(){ syncNameInputs(); setSync('synchronisé', 'ok'); })
