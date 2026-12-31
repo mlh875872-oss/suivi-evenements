@@ -20,9 +20,9 @@
   .sub{color:var(--dim);font-size:13px;margin:0 0 16px}
   .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
   .lbl{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--dim);margin-bottom:9px}
-  #pad{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
-  .key{padding:18px 0;border-radius:13px;border:1px solid var(--line);background:#0b0e13;color:var(--txt);
-       font-size:23px;font-weight:800;cursor:pointer}
+  #pad{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+  .key{padding:17px 0;border-radius:13px;border:1px solid var(--line);background:#0b0e13;color:var(--txt);
+       font-size:21px;font-weight:800;cursor:pointer}
   .key.on{background:var(--gold);color:#1a1200;border-color:var(--gold)}
   .btn{display:block;width:100%;padding:17px;border-radius:13px;border:0;background:var(--gold);color:#1a1200;
        font-weight:800;font-size:17px;margin-top:13px;cursor:pointer}
@@ -43,10 +43,10 @@
 </head>
 <body>
 <h1>Mon intensité</h1>
-<p class="sub">Choisis un numéro de 1 à 10. Tu peux le changer avant de confirmer.</p>
+<p class="sub">Choisis un numéro de 0 à 10. Tu peux le changer avant de confirmer.</p>
 
 <section class="card" id="entry">
-  <label class="lbl">Intensité (1 à 10)</label>
+  <label class="lbl">Intensité (0 à 10)</label>
   <div id="pad"></div>
   <button id="send" class="btn" disabled>Confirmer</button>
   <p id="msg" class="msg" aria-live="polite"></p>
@@ -142,17 +142,18 @@ var CR = (function(){
 
   (function buildPad(){
     var pad = q('#pad');
-    for(var v = 1; v <= 10; v++){
+    for(var v = 0; v <= 10; v++){
       (function(val){
         var b = document.createElement('button');
         b.type = 'button';
         b.className = 'key';
         b.textContent = String(val);
+        b.setAttribute('data-v', String(val));
         b.setAttribute('aria-label', 'Intensité ' + val);
         b.addEventListener('click', function(){
           sel = val;
           var keys = document.querySelectorAll('#pad .key');
-          for(var i = 0; i < keys.length; i++) keys[i].classList.toggle('on', i + 1 === val);
+          for(var i = 0; i < keys.length; i++) keys[i].classList.toggle('on', Number(keys[i].getAttribute('data-v')) === val);
           q('#send').disabled = false;
           setMsg('Tu as choisi ' + val + '. Tu peux changer, puis Confirmer.');
         });
@@ -200,7 +201,7 @@ var CR = (function(){
     q('#done').hidden = true;
     q('#entry').hidden = false;
     q('#send').disabled = true;
-    setMsg('Choisis un numéro de 1 à 10.');
+    setMsg('Choisis un numéro de 0 à 10.');
     try{ window.scrollTo(0, 0); }catch(e){}
   });
 
