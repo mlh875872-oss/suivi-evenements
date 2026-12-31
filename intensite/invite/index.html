@@ -42,6 +42,7 @@
     font-family:inherit;font-size:var(--fs-key);font-weight:800;line-height:1;cursor:pointer;padding:0}
   .key.k2{grid-column:span 2}
   .key.k3{grid-column:span 3}
+  .key.k6{grid-column:span 6}
   .key:active{background:#1b222d}
   .key.on{background:var(--gold);color:#1a1200;border-color:var(--gold);box-shadow:0 0 0 2px rgba(232,182,76,.3)}
   .btn{display:block;width:100%;padding:calc(var(--fs-btn)*.95) 0;border-radius:var(--rad);border:0;
@@ -68,9 +69,9 @@
 <body>
 <main id="entry">
   <h1>Mon intensité</h1>
-  <p class="sub">Choisis un numéro de 0 à 10, puis Confirmer.</p>
+  <p class="sub">Choisis un numéro de 1 à 10, puis Confirmer.</p>
   <div id="disp" aria-live="polite"><span id="dispnum">—</span></div>
-  <div id="pad" role="group" aria-label="Intensité de 0 à 10"></div>
+  <div id="pad" role="group" aria-label="Intensité de 1 à 10"></div>
   <button id="send" class="btn" type="button" disabled>Confirmer</button>
   <p id="msg" class="msg" aria-live="polite"></p>
 </main>
@@ -175,12 +176,12 @@ var CR = (function(){
 
   (function buildPad(){
     var pad = q('#pad');
-    var order = [1,2,3,4,5,6,7,8,9,0,10];
+    var order = [1,2,3,4,5,6,7,8,9,10];
     for(var i = 0; i < order.length; i++){
       (function(val){
         var b = document.createElement('button');
         b.type = 'button';
-        b.className = 'key ' + ((val === 0 || val === 10) ? 'k3' : 'k2');
+        b.className = 'key ' + (val === 10 ? 'k6' : 'k2');
         b.textContent = String(val);
         b.setAttribute('data-v', String(val));
         b.setAttribute('aria-label', 'Intensité ' + val);
@@ -233,7 +234,7 @@ var CR = (function(){
     q('#send').disabled = true;
     q('#dispnum').textContent = '\u2014';
     q('#disp').classList.remove('has');
-    setMsg('Choisis un numéro de 0 à 10.');
+    setMsg('Choisis un numéro de 1 à 10.');
     try{ window.scrollTo(0, 0); }catch(e){}
   });
 
