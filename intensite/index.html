@@ -33,8 +33,7 @@
   .more[open] summary:before{content:"\25BE  "}
   #when{width:100%;margin-top:8px;padding:11px;border-radius:11px;border:1px solid var(--line);
         background:#0b0e13;color:var(--txt);font:inherit}
-  .msg{min-height:18px;margin:9px 0 0;font-size:13px;color:var(--teal)}
-  .msg.err{color:var(--red)}
+  .msg{min-height:18px;margin:9px 0 0;font-size:13px;color:var(--teal)}  .msg.err{color:var(--red)}
   #summary{color:var(--dim);font-size:12px;margin:0 0 12px;text-align:center}
   .seg{display:flex;background:#0b0e13;border:1px solid var(--line);border-radius:11px;padding:3px;gap:2px}
   .seg button{border:0;background:transparent;color:var(--dim);font-size:12px;font-weight:600;padding:7px 10px;border-radius:8px;cursor:pointer;flex:1 1 0}
@@ -78,6 +77,11 @@
   #lock p{font-size:13px;color:var(--dim);line-height:1.55;margin:0 0 10px}
   .gcard.flash{border-color:var(--gold);box-shadow:0 0 0 2px rgba(232,182,76,.22)}
   .gcard.guest{border-style:dashed;border-color:#3b4a5f}
+  .gcard.solo{border-color:#2f5c57}
+  #moreWrap{text-align:center;margin:-2px 0 14px}
+  #moreWrap[hidden]{display:none}
+  #moreBtn{font-size:12px}
+  [hidden]{display:none !important}
   .dot{width:9px;height:9px;border-radius:50%;flex:0 0 auto}
   .gcard .del{border:0;background:transparent;color:var(--dim);font-size:18px;line-height:1;padding:2px 3px;cursor:pointer;flex:0 0 auto}
   .tag{font-size:10px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;padding:3px 7px;border-radius:20px}
@@ -108,17 +112,18 @@
 
 <div id="app" hidden>
 <h1>Mon intensité <span id="sync" class="pill">connexion…</span></h1>
-<p class="sub">Chaque courbe a son champ : touche un chiffre de 1 à 10 sous la courbe, le point s'ajoute.</p>
+<p class="sub" id="sub">Chaque courbe a son champ : touche un chiffre de 1 à 10 sous la courbe, le point s'ajoute.</p>
 
-<section class="card">
-  <div class="head"><h2>Mes courbes</h2></div>
+<section class="card" id="curvesCard">
+  <div class="head"><h2 id="curvesTitle">Mes courbes</h2></div>
   <button id="newCurve" class="link" type="button">+ Nouvelle courbe</button>
   <div id="newRow" class="newrow" hidden>
     <input id="newName" type="text" maxlength="28" placeholder="Nom de la courbe">
     <button id="newOk" class="ghost" type="button">Créer</button>
   </div>
-  <p id="msg" class="msg" aria-live="polite"></p>
 </section>
+
+<p id="msg" class="msg" aria-live="polite"></p>
 
 <p id="summary">…</p>
 
@@ -131,6 +136,7 @@
 </section>
 
 <div id="grid"></div>
+<div id="moreWrap" hidden><button id="moreBtn" class="link" type="button">Afficher mes autres courbes</button></div>
 
 <section class="card">
   <div class="head"><h2>Les entrées</h2><button id="undo" class="link">Annuler la dernière</button></div>
@@ -256,8 +262,11 @@ var CR = (function(){
   var GUEST = 'invite', FIRST = 'c0';
   var LOG = [];
   var view = 'moment';
+  var SOLO_KEY = 'courbe-solo';
+  var solo = true;
+  try{ var ss = localStorage.getItem(SOLO_KEY); if(ss === '0') solo = false; }catch(e){}
   var sel = null, selCurve = null;
-  var posting = false, pulling = false, lastPull = 0;
+  var posting = false, pulling = false, lastPull = 0, firstPull = true;
   var KEYS = null, MEDK = null, GK = null, MEDPUBKEY = null, SHEET = null;
 
   try{ var sv = localStorage.getItem('intensite-vue'); if(sv === 'moment' || sv === 'jour' || sv === 'mois') view = sv; }catch(e){}
@@ -321,8 +330,8 @@ var CR = (function(){
     load();
     setSync('connexion…', 'wait');
     render();
-    pull().then(function(){ ensureFirstCurve(); if(pending().length) flush(true); });
-    setInterval(function(){ if(!document.hidden) pull(); }, 60000);
+    pull().then(function(){ if(!solo) ensureFirstCurve(); if(pending().length) flush(true); });
+    setInterval(function(){ if(!document.hidden) pull(); }, 20000);
   }
 
   /* ---------------- stockage local + envoi ---------------- */
@@ -437,11 +446,20 @@ var CR = (function(){
         if(res.total && !srv.length){
           msg('Aucune entrée lisible avec la clé de ce lien : la clé ne correspond pas aux données.', true);
         }
-        var seen = {}, uniq = [];
+        var seen = {}, uniq = [], before = {};
+        LOG.forEach(function(e){ before[e.u] = 1; });
         srv.forEach(function(e){ if(seen[e.u]) return; seen[e.u] = 1; uniq.push(e); });
+        var fresh = [];
+        if(!firstPull) uniq.forEach(function(e){ if(!before[e.u] && (e.g === GUEST || e.own === 'g')) fresh.push(e); });
+        firstPull = false;
         var keep = LOG.filter(function(e){ return !e.srv && !seen[e.u]; });
         LOG = uniq.concat(keep);
         save(); render();
+        if(fresh.length){
+          var f = fresh[fresh.length-1], fd = new Date(f.t);
+          msg('Nouveau point de l\'invité : ' + num(f.v) + ' · ' + fmtDate(fd) + ' à ' + fmtTime(fd));
+          flash(GUEST);
+        }
         var p = pending();
         if(p.length){
           var late = p.some(function(e){ return Date.now() - (e.at || 0) > 45000; });
@@ -456,8 +474,11 @@ var CR = (function(){
 
   /* ---------------- état ---------------- */
   function state(){
-    var lastClear = -1, i;
-    for(i = 0; i < LOG.length; i++) if(LOG[i].k === 'clear') lastClear = i;
+    var lastClear = -1, i, curveClear = {};
+    for(i = 0; i < LOG.length; i++){
+      var ce = LOG[i];
+      if(ce.k === 'clear'){ if(ce.g) curveClear[ce.g] = i; else lastClear = i; }
+    }
     var defs = {}, order = [], delCurve = {}, dels = {};
     for(i = 0; i < LOG.length; i++){
       var e = LOG[i];
@@ -480,6 +501,7 @@ var CR = (function(){
       var d = new Date(ev.t), v = clampV(ev.v);
       if(isNaN(d) || v == null) continue;
       var cid = ev.g || (ev.own === 'g' ? GUEST : FIRST);
+      if(curveClear[cid] != null && i <= curveClear[cid]) continue;
       pts.push({ id: ev.u, curve: cid, t: d, v: v });
     }
     var curves = order.filter(function(id){ return !delCurve[id]; }).map(function(id){
@@ -509,8 +531,8 @@ var CR = (function(){
         tip:'moyenne ' + num(avg.toFixed(1)) + ' · ' + ((mode === 'mois') ? fmtMonth(o.t) : fmtDate(o.t)) + ' (' + o.n + (o.n > 1 ? ' points' : ' point') + ')' };
     });
   }
-  function chartSvg(pts, color, mode){
-    var W = 168, H = 136, PL = 18, PR = 7, PT = 9, PB = 17;
+  function chartSvg(pts, color, mode, tall){
+    var W = 168, H = tall ? 196 : 136, PL = 18, PR = 7, PT = 9, PB = 17;
     var iw = W - PL - PR, ih = H - PT - PB;
     var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="xMidYMid meet" role="img">';
     function Y(v){ return PT + ih - ((v - VMIN) / (VMAX - VMIN)) * ih; }
@@ -564,13 +586,33 @@ var CR = (function(){
     var gPts = guest ? st.points.filter(function(p){ return p.curve === GUEST; }) : [];
     var mPts = st.points.filter(function(p){ return p.curve !== GUEST; });
 
-    q('#summary').textContent = (gPts.length + mPts.length)
-      ? ('Moi : ' + mPts.length + (mPts.length > 1 ? ' points' : ' point') + ' · Invité : ' + gPts.length + (gPts.length > 1 ? ' points' : ' point'))
-      : 'Aucun point pour l\'instant';
+    /* Mode « une seule courbe » : celle de l'invité. Les autres courbes et leurs points
+       restent enregistrés (rien n'est effacé), ils sont seulement masqués. */
+    var soloOn = solo && mine.length > 0;
+    var subEl = q('#sub'), titleEl = q('#curvesTitle');
+    if(subEl) subEl.textContent = soloOn
+      ? 'La courbe se remplit toute seule avec le lien que tu envoies.'
+      : 'Chaque courbe a son champ : touche un chiffre de 1 à 10 sous la courbe, le point s\'ajoute.';
+    if(titleEl) titleEl.textContent = soloOn ? 'Ma courbe' : 'Mes courbes';
+    var nc = q('#newCurve'), nr = q('#newRow'), cc = q('#curvesCard');
+    if(nc) nc.hidden = soloOn;
+    if(nr && soloOn) nr.hidden = true;
+    if(cc) cc.hidden = soloOn;
+
+    if(soloOn){
+      var lastG = gPts.length ? gPts[gPts.length-1] : null;
+      q('#summary').textContent = lastG
+        ? ('Invité : ' + gPts.length + (gPts.length > 1 ? ' points' : ' point') + ' · dernier ' + num(lastG.v) + ' le ' + fmtDate(lastG.t) + ' à ' + fmtTime(lastG.t))
+        : 'Aucun point pour l\'instant : la courbe se remplit dès que ton invité envoie un chiffre.';
+    } else {
+      q('#summary').textContent = (gPts.length + mPts.length)
+        ? ('Moi : ' + mPts.length + (mPts.length > 1 ? ' points' : ' point') + ' · Invité : ' + gPts.length + (gPts.length > 1 ? ' points' : ' point'))
+        : 'Aucun point pour l\'instant';
+    }
 
     var grid = q('#grid');
     grid.innerHTML = '';
-    var list = mine.concat(guest ? [guest] : []);
+    var list = soloOn ? (guest ? [guest] : []) : mine.concat(guest ? [guest] : []);
     if(!list.length) grid.innerHTML = '<p class="empty">Aucune courbe. Touche « Nouvelle courbe ».</p>';
 
     list.forEach(function(c, idx){
@@ -578,12 +620,12 @@ var CR = (function(){
       var pts = st.points.filter(function(p){ return p.curve === c.id; });
       var last = pts.length ? pts[pts.length-1] : null;
       var card = document.createElement('section');
-      card.className = 'card gcard' + (c.guest ? ' guest' : '');
+      card.className = 'card gcard' + (c.guest ? ' guest' : '') + (soloOn && c.guest ? ' solo' : '');
       card.setAttribute('data-id', c.id);
       card.innerHTML =
         '<div class="head">' +
           (c.guest ? '<span class="tag inv">Invité</span>' : '<span class="dot" style="background:' + color + '"></span>') +
-          '<input class="gname" type="text" maxlength="28" value="' + esc(c.n) + '" placeholder="' + (c.guest ? 'Invité' : 'Nom de la courbe') + '" aria-label="Nom de la courbe">' +
+          '<input class="gname" type="text" maxlength="28" value="' + esc(c.n) + '" placeholder="' + (c.guest ? 'Nom (optionnel)' : 'Nom de la courbe') + '" aria-label="Nom de la courbe">' +
           '<span class="gcount">' + pts.length + (pts.length > 1 ? ' pts' : ' pt') + '</span>' +
           (c.guest ? '' : '<button class="del" type="button" aria-label="Supprimer la courbe">\u00D7</button>') +
         '</div>' +
@@ -591,7 +633,7 @@ var CR = (function(){
         (c.guest
           ? '<p class="last">' + (pts.length ? ('Dernier : ' + num(last.v) + ' · ' + fmtDate(last.t) + ' ' + fmtTime(last.t)) : 'Se remplit avec ton lien invité.') + '</p>'
           : '<div class="pad">' + padHtml() + '</div><p class="last">' + (pts.length ? ('Dernier : ' + num(last.v) + ' · ' + fmtDate(last.t) + ' ' + fmtTime(last.t)) : 'Touche un chiffre pour ajouter un point.') + '</p>');
-      q('.chart', card).innerHTML = chartSvg(pts, color, view);
+      q('.chart', card).innerHTML = chartSvg(pts, color, view, soloOn && c.guest);
 
       var inp = q('.gname', card);
       inp.addEventListener('change', function(){ renameCurve(c.id, this.value); });
@@ -612,15 +654,22 @@ var CR = (function(){
       }
       grid.appendChild(card);
     });
-    renderList(st);
+    renderList(st, soloOn ? GUEST : null);
+
+    var wrap = q('#moreWrap'), mbtn = q('#moreBtn');
+    if(wrap && mbtn){
+      if(solo && mine.length){ wrap.hidden = false; mbtn.textContent = 'Afficher mes autres courbes (' + mine.length + ')'; }
+      else if(!solo && mine.length){ wrap.hidden = false; mbtn.textContent = 'Masquer mes autres courbes'; }
+      else wrap.hidden = true;
+    }
   }
-  function renderList(st){
+  function renderList(st, only){
     var ul = q('#list');
     if(!ul) return;
     ul.innerHTML = '';
     var byId = {};
     st.curves.forEach(function(c){ byId[c.id] = c; });
-    var list = st.points.slice().reverse();
+    var list = st.points.filter(function(p){ return !only || p.curve === only; }).slice().reverse();
     if(!list.length){
       var li0 = document.createElement('li');
       li0.className = 'muted';
@@ -749,18 +798,32 @@ var CR = (function(){
   });
   q('#undo').addEventListener('click', function(){
     var st = state();
-    if(!st.points.length){ msg('Rien à annuler.', true); return; }
-    removePoint(st.points[st.points.length-1].id);
+    var soloOn = solo && st.curves.some(function(c){ return !c.guest; });
+    var vis = st.points.filter(function(p){ return !soloOn || p.curve === GUEST; });
+    if(!vis.length){ msg('Rien à annuler.', true); return; }
+    removePoint(vis[vis.length-1].id);
     msg('Dernier point annulé.');
   });
   q('#refresh').addEventListener('click', function(){ setSync('actualisation…', 'wait'); pull(); });
+  (function(){
+    var mb = q('#moreBtn');
+    if(mb) mb.addEventListener('click', function(){ solo = !solo; try{ localStorage.setItem(SOLO_KEY, solo ? '1' : '0'); }catch(e){} render(); });
+  })();
   q('#csv').addEventListener('click', function(){ download('intensite.csv', toCsv(), 'text/csv;charset=utf-8'); });
   q('#clr').addEventListener('click', function(){
     var st = state();
-    if(!st.points.length){ msg('Déjà vide.'); return; }
-    if(confirm('Effacer les ' + st.points.length + ' points (les tiens et ceux de l\'invité) ? Les courbes restent.')){
-      LOG.push({ u: uid(), k:'clear', own:'m' });
-      save(); render(); msg('Tous les points sont effacés.'); flush(true);
+    var soloOn = solo && st.curves.some(function(c){ return !c.guest; });
+    var scope = soloOn ? GUEST : null;
+    var n = st.points.filter(function(p){ return !scope || p.curve === scope; }).length;
+    if(!n){ msg('Déjà vide.'); return; }
+    var txt = scope
+      ? ('Effacer les ' + n + ' point(s) de la courbe de l\'invité ? Tes autres courbes (masquées) ne bougent pas.')
+      : ('Effacer les ' + n + ' points (les tiens et ceux de l\'invité) ? Les courbes restent.');
+    if(confirm(txt)){
+      var cev = { u: uid(), k:'clear', own:'m' };
+      if(scope) cev.g = scope;
+      LOG.push(cev);
+      save(); render(); msg(scope ? 'Points de l\'invité effacés.' : 'Tous les points sont effacés.'); flush(true);
     }
   });
   (function(){
