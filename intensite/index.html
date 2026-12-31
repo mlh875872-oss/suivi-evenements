@@ -1,0 +1,795 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0e1116">
+<meta name="robots" content="noindex,nofollow">
+<title>Mon intensité</title>
+<link rel="icon" href="data:,">
+<style>
+  :root{
+    --bg:#0e1116; --card:#161b23; --line:#242b36; --txt:#e9eef6; --dim:#8f9cb1;
+    --gold:#e8b64c; --teal:#4fd1c5; --red:#f87171;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--bg);color:var(--txt)}
+  body{font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+       padding:16px 12px 44px;max-width:620px;margin:0 auto}
+  h1{font-size:21px;margin:0 0 3px;letter-spacing:-.2px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .sub{color:var(--dim);font-size:13px;margin:0 0 14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+  .lbl{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--dim);margin-bottom:7px}
+  #num{width:100%;padding:15px 12px;border-radius:13px;border:1px solid var(--line);background:#0b0e13;
+       color:var(--txt);font-size:26px;font-weight:700;text-align:center;outline:none}
+  #num:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(232,182,76,.16)}
+  .btn{display:block;width:100%;padding:16px;border-radius:13px;border:0;background:var(--gold);color:#1a1200;
+       font-weight:800;font-size:17px;margin-top:11px;cursor:pointer}
+  .btn:active{transform:scale(.99)}
+  .more{margin-top:10px}
+  .more summary{color:var(--dim);font-size:13px;cursor:pointer;list-style:none}
+  .more summary::-webkit-details-marker{display:none}
+  .more summary:before{content:"\25B8  ";color:var(--gold)}
+  .more[open] summary:before{content:"\25BE  "}
+  #when{width:100%;margin-top:8px;padding:11px;border-radius:11px;border:1px solid var(--line);
+        background:#0b0e13;color:var(--txt);font:inherit}
+  .msg{min-height:18px;margin:9px 0 0;font-size:13px;color:var(--teal)}
+  .msg.err{color:var(--red)}
+  #summary{color:var(--dim);font-size:12px;margin:0 0 12px;text-align:center}
+  .seg{display:flex;background:#0b0e13;border:1px solid var(--line);border-radius:11px;padding:3px;gap:2px}
+  .seg button{border:0;background:transparent;color:var(--dim);font-size:12px;font-weight:600;padding:7px 10px;border-radius:8px;cursor:pointer;flex:1 1 0}
+  .seg button.on{background:var(--gold);color:#1a1200}
+  .gcard{padding:12px 12px 10px}
+  .gcard.flash{border-color:var(--gold);box-shadow:0 0 0 2px rgba(232,182,76,.22)}
+  .head{display:flex;align-items:center;gap:9px;margin-bottom:8px}
+  .gnum{width:26px;height:26px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;
+        font-weight:800;font-size:14px;color:#0b0e13;flex:0 0 auto}
+  .gname{flex:1 1 auto;min-width:0;background:transparent;border:0;border-bottom:1px dashed var(--line);
+         color:var(--txt);font:600 15px/1.3 inherit;padding:3px 2px;outline:none}
+  .gname:focus{border-bottom-color:var(--gold)}
+  .gname::placeholder{color:#5d6b80;font-weight:500}
+  .gcount{color:var(--dim);font-size:12px;font-weight:700;flex:0 0 auto}
+  .chart svg{display:block;width:100%;height:auto;overflow:visible}
+  .empty{color:var(--dim);font-size:13px;text-align:center;padding:26px 8px}
+  .note{color:var(--dim);font-size:11px;margin:6px 0 0}
+  .list{list-style:none;margin:0;padding:0}
+  .list li{display:flex;align-items:center;gap:9px;padding:9px 0;border-bottom:1px solid var(--line)}
+  .list li:last-child{border-bottom:0}
+  .list .chip{width:22px;height:22px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;
+              font-size:12px;font-weight:800;color:#0b0e13;flex:0 0 auto}
+  .list .nm{flex:0 1 auto;max-width:38%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:600}
+  .list .t{flex:1 1 auto;color:var(--dim);font-size:12px;text-align:right}
+  .list button{border:0;background:transparent;color:var(--dim);font-size:17px;padding:4px 6px;cursor:pointer;flex:0 0 auto}
+  .list li.muted{color:var(--dim);font-size:12px;justify-content:center}
+  .link{border:0;background:transparent;color:var(--gold);font-size:12px;font-weight:600;cursor:pointer;padding:4px}
+  h2{font-size:15px;margin:0;font-weight:700}
+  .tools{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .ghost{border:1px solid var(--line);background:#0b0e13;color:var(--txt);border-radius:11px;padding:11px;
+         font-size:13px;font-weight:600;cursor:pointer;width:100%}
+  .ghost.danger{color:var(--red)}
+  .pill{font-size:11px;font-weight:700;padding:4px 9px;border-radius:20px;background:#0b0e13;border:1px solid var(--line);color:var(--dim)}
+  .pill.ok{color:#0d1a12;background:var(--teal);border-color:var(--teal)}
+  .pill.wait{color:#1a1200;background:var(--gold);border-color:var(--gold)}
+  .pill.err{color:#2a0b0b;background:var(--red);border-color:var(--red)}
+  footer{color:var(--dim);font-size:11px;text-align:center;margin-top:18px}
+
+  #lock{max-width:520px}
+  #lock h2{font-size:17px;margin:0 0 9px}
+  #lock p{font-size:13px;color:var(--dim);line-height:1.55;margin:0 0 10px}
+  .gcard.flash{border-color:var(--gold);box-shadow:0 0 0 2px rgba(232,182,76,.22)}
+  .gcard.guest{border-style:dashed;border-color:#3b4a5f}
+  .dot{width:9px;height:9px;border-radius:50%;flex:0 0 auto}
+  .gcard .del{border:0;background:transparent;color:var(--dim);font-size:18px;line-height:1;padding:2px 3px;cursor:pointer;flex:0 0 auto}
+  .tag{font-size:10px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;padding:3px 7px;border-radius:20px}
+  .tag.inv{background:rgba(79,209,197,.16);color:#4fd1c5}
+  .pad{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:10px}
+  .pad .key{padding:12px 0;border-radius:11px;border:1px solid var(--line);background:#0b0e13;color:var(--txt);
+            font-size:18px;font-weight:800;cursor:pointer}
+  .pad .key:active{background:var(--gold);color:#1a1200;border-color:var(--gold)}
+  .last{font-size:11px;color:var(--dim);margin:7px 0 0;min-height:13px;line-height:1.35}
+  #newCurve{margin-top:2px}
+  .newrow{display:flex;gap:7px;margin-top:8px}
+  .newrow input{flex:1 1 auto;min-width:0;padding:10px;border-radius:11px;border:1px solid var(--line);background:#0b0e13;color:var(--txt);font:inherit}
+  .newrow .ghost{width:auto;padding:10px 14px}
+  .empty{color:var(--dim);font-size:13px;text-align:center;padding:18px 8px}
+  .list .val{font-weight:800;font-size:14px;width:20px;text-align:center;flex:0 0 auto}
+  .list .nm{max-width:34%}
+  #inviteUrl{width:100%;padding:11px;border-radius:11px;border:1px solid var(--line);background:#0b0e13;color:var(--txt);font:13px/1.4 inherit}
+</style>
+</head>
+<body>
+
+<div id="lock" class="card" hidden>
+  <h2>Page privée</h2>
+  <p>Cette page n'affiche rien sans ton lien privé. Ouvre le lien que je t'ai envoyé : il finit par «&nbsp;#k=…&nbsp;».</p>
+  <p id="lockmsg">Sans ce lien, les courbes ne peuvent pas être déchiffrées : ni par toi, ni par personne.</p>
+</div>
+
+<div id="app" hidden>
+<h1>Mon intensité <span id="sync" class="pill">connexion…</span></h1>
+<p class="sub">Chaque courbe a son champ : touche un chiffre de 1 à 10 sous la courbe, le point s'ajoute.</p>
+
+<section class="card">
+  <div class="head"><h2>Mes courbes</h2></div>
+  <button id="newCurve" class="link" type="button">+ Nouvelle courbe</button>
+  <div id="newRow" class="newrow" hidden>
+    <input id="newName" type="text" maxlength="28" placeholder="Nom de la courbe">
+    <button id="newOk" class="ghost" type="button">Créer</button>
+  </div>
+  <p id="msg" class="msg" aria-live="polite"></p>
+</section>
+
+<p id="summary">…</p>
+
+<section class="card" style="padding:10px 12px">
+  <div class="seg">
+    <button id="vMoment" class="on" type="button">Moment</button>
+    <button id="vJour" type="button">Jour</button>
+    <button id="vMois" type="button">Mois</button>
+  </div>
+</section>
+
+<div id="grid"></div>
+
+<section class="card">
+  <div class="head"><h2>Les entrées</h2><button id="undo" class="link">Annuler la dernière</button></div>
+  <ul id="list" class="list"></ul>
+</section>
+
+<section class="card">
+  <div class="head"><h2>Lien pour l'invité</h2><button id="copyInvite" class="link">Copier</button></div>
+  <input id="inviteUrl" readonly value="">
+  <p class="note">Envoie ce lien à la personne. Elle choisit un numéro de 1 à 10, le corrige si elle veut, puis confirme. Sa courbe est celle marquée « Invité ». Elle ne voit aucune courbe et aucun historique : toi seul vois la sienne.</p>
+</section>
+
+<section class="card">
+  <div class="head"><h2>Outils</h2><button id="refresh" class="link">Actualiser</button></div>
+  <div class="tools">
+    <button id="csv" class="ghost">Exporter en CSV</button>
+    <button id="clr" class="ghost danger">Tout effacer</button>
+  </div>
+  <p class="note">Tes points sont enregistrés en ligne dans ta feuille Google « Suivi événements — journal (réponses) », chiffrés. Rien à installer : tu les retrouves sur n'importe quel appareil en ouvrant ton lien privé.</p>
+</section>
+
+<footer>Page privée : les courbes sont chiffrées, seul ton lien privé les ouvre. Le lien invité, lui, ne montre rien.</footer>
+</div>
+
+<script>
+/* crypto.js — chiffrement ECDH P-256 + HKDF-SHA256 + AES-GCM (WebCrypto) */
+var CR = (function(){
+  'use strict';
+  var te = new TextEncoder(), td = new TextDecoder();
+  var sub = (typeof crypto !== 'undefined' && crypto.subtle) ? crypto.subtle : null;
+  var SALT = new Uint8Array([99,111,117,114,98,101,45,118,49,45,115,97,108,116,45,109,101,100]); // "courbe-v1-salt-med" 18o
+  var INFO = te.encode('courbe-v1');
+
+  function b64u(buf){
+    var a = new Uint8Array(buf), s = '', i;
+    for(i = 0; i < a.length; i++) s += String.fromCharCode(a[i]);
+    return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  }
+  function unb64u(str){
+    var s = String(str).replace(/-/g,'+').replace(/_/g,'/');
+    while(s.length % 4) s += '=';
+    var bin = atob(s), a = new Uint8Array(bin.length), i;
+    for(i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
+    return a;
+  }
+  function cat(){
+    var n = 0, i, o = 0;
+    for(i = 0; i < arguments.length; i++) n += arguments[i].length;
+    var out = new Uint8Array(n);
+    for(i = 0; i < arguments.length; i++){ out.set(arguments[i], o); o += arguments[i].length; }
+    return out;
+  }
+  function privJwk(p){
+    var b = unb64u(p);
+    if(b.length !== 96) throw new Error('cle');
+    return { kty:'EC', crv:'P-256', x: b64u(b.subarray(0,32)), y: b64u(b.subarray(32,64)), d: b64u(b.subarray(64,96)), ext:true };
+  }
+  function importPriv(p){
+    return sub.importKey('jwk', privJwk(p), {name:'ECDH', namedCurve:'P-256'}, true, ['deriveBits']);
+  }
+  function importPub(raw){
+    var r = (typeof raw === 'string') ? unb64u(raw) : raw;
+    return sub.importKey('raw', r, {name:'ECDH', namedCurve:'P-256'}, true, []);
+  }
+  function aesKey(privKey, pubKey){
+    return sub.deriveBits({name:'ECDH', public: pubKey}, privKey, 256)
+      .then(function(bits){ return sub.importKey('raw', bits, 'HKDF', false, ['deriveBits']); })
+      .then(function(hk){ return sub.deriveBits({name:'HKDF', hash:'SHA-256', salt: SALT, info: INFO}, hk, 256); })
+      .then(function(k){ return sub.importKey('raw', k, {name:'AES-GCM'}, false, ['encrypt','decrypt']); });
+  }
+  function encrypt(pubKey, text){
+    var eph, raw;
+    return sub.generateKey({name:'ECDH', namedCurve:'P-256'}, true, ['deriveBits'])
+      .then(function(k){ eph = k; return sub.exportKey('raw', eph.publicKey); })
+      .then(function(r){ raw = new Uint8Array(r); return aesKey(eph.privateKey, pubKey); })
+      .then(function(key){
+        var iv = crypto.getRandomValues(new Uint8Array(12));
+        return sub.encrypt({name:'AES-GCM', iv: iv}, key, te.encode(text))
+          .then(function(ct){ return b64u(cat(raw, iv, new Uint8Array(ct))); });
+      });
+  }
+  function decrypt(privKey, blob){
+    var b = unb64u(blob);
+    if(b.length < 65 + 12 + 16) return Promise.reject(new Error('blob'));
+    var raw = b.subarray(0,65), iv = b.subarray(65,77), ct = b.subarray(77);
+    return importPub(raw)
+      .then(function(pub){ return aesKey(privKey, pub); })
+      .then(function(key){ return sub.decrypt({name:'AES-GCM', iv: iv}, key, ct); })
+      .then(function(pt){ return td.decode(pt); });
+  }
+  function pubOf(privKey){
+    return sub.exportKey('jwk', privKey)
+      .then(function(j){
+        return sub.importKey('jwk', {kty:'EC', crv:'P-256', x:j.x, y:j.y, ext:true}, {name:'ECDH', namedCurve:'P-256'}, true, []);
+      })
+      .then(function(pk){ return sub.exportKey('raw', pk); })
+      .then(b64u);
+  }
+  function newPriv(){
+    return sub.generateKey({name:'ECDH', namedCurve:'P-256'}, true, ['deriveBits'])
+      .then(function(k){ return sub.exportKey('jwk', k.privateKey); })
+      .then(function(j){ return b64u(cat(unb64u(j.x), unb64u(j.y), unb64u(j.d))); });
+  }
+  return { b64u:b64u, unb64u:unb64u, importPriv:importPriv, importPub:importPub,
+           encrypt:encrypt, decrypt:decrypt, pubOf:pubOf, newPriv:newPriv };
+})();
+
+</script>
+<script>
+(function(){
+  'use strict';
+  /* Courbes d'intensité (1-10), chiffrées. Google Forms -> Google Sheets (compte de Med).
+     Les clés privées ne sont que dans le lien privé de Med : jamais dans ce code, qui est public. */
+  var CFG = {
+    action: 'https://docs.google.com/forms/d/e/1FAIpQLScNYuO_hG18-yAvK4ZrUhvR3sSir412U7bMPg7nL9D2J8lZwg/formResponse',
+    entry:  'entry.1107337261',
+    invite: 'https://mlh875872-oss.github.io/suivi-evenements/intensite/invite/'
+  };
+  var KSTORE = 'courbe-cles-v2';
+  var KEY = 'intensite-log-v2';
+  var VMIN = 1, VMAX = 10;
+  var COLORS = ['#e8b64c','#4fd1c5','#f87171','#8ab4f8','#c084fc','#facc15','#34d399','#f472b6'];
+  var GUEST = 'invite', FIRST = 'c0';
+  var LOG = [];
+  var view = 'moment';
+  var sel = null, selCurve = null;
+  var posting = false, pulling = false, lastPull = 0;
+  var KEYS = null, MEDK = null, GK = null, MEDPUBKEY = null, SHEET = null;
+
+  try{ var sv = localStorage.getItem('intensite-vue'); if(sv === 'moment' || sv === 'jour' || sv === 'mois') view = sv; }catch(e){}
+
+  function q(s, r){ return (r || document).querySelector(s); }
+  function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+  function pad(n){ return (n < 10 ? '0' : '') + n; }
+  function ymd(d){ return d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate()); }
+  function ym(d){ return d.getFullYear() + '-' + pad(d.getMonth()+1); }
+  function fmtDate(d){ return pad(d.getDate()) + '/' + pad(d.getMonth()+1) + '/' + d.getFullYear(); }
+  function fmtShort(d){ return pad(d.getDate()) + '/' + pad(d.getMonth()+1); }
+  function fmtMonth(d){ return pad(d.getMonth()+1) + '/' + String(d.getFullYear()).slice(2); }
+  function fmtTime(d){ return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+  function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+  function num(x){ return String(x).replace('.', ','); }
+  function msg(text, isErr){
+    var el = q('#msg'); if(!el) return;
+    el.textContent = text || ''; el.className = 'msg' + (isErr ? ' err' : '');
+  }
+  function setSync(text, cls){
+    var el = q('#sync'); if(!el) return; el.textContent = text; el.className = 'pill' + (cls ? ' ' + cls : '');
+  }
+  function clampV(v){
+    v = Math.round(Number(v));
+    if(!isFinite(v)) return null;
+    return Math.max(VMIN, Math.min(VMAX, v));
+  }
+
+  /* ---------------- clés / accès ---------------- */
+  function boot(){
+    var m = (location.hash || '').match(/#k=([A-Za-z0-9_-]{100,200})\.([A-Za-z0-9_-]{100,200})\.([A-Za-z0-9_-]{20,80})/);
+    if(m){
+      KEYS = { m: m[1], g: m[2], s: m[3] };
+      try{ localStorage.setItem(KSTORE, JSON.stringify(KEYS)); }catch(e){}
+    } else {
+      try{ KEYS = JSON.parse(localStorage.getItem(KSTORE) || 'null'); }catch(e){}
+    }
+    if(!KEYS || !KEYS.m || !KEYS.g || !KEYS.s){ lock(''); return; }
+    SHEET = KEYS.s;
+    Promise.all([CR.importPriv(KEYS.m), CR.importPriv(KEYS.g)])
+      .then(function(ks){
+        MEDK = ks[0]; GK = ks[1];
+        return CR.pubOf(MEDK);
+      })
+      .then(function(pub){ return CR.importPub(pub); })
+      .then(function(k){ MEDPUBKEY = k; unlock(); })
+      .catch(function(){ lock('La clé de ce lien est illisible.'); });
+  }
+  function lock(txt){
+    var a = q('#app'), l = q('#lock');
+    if(a) a.hidden = true;
+    if(l){
+      l.hidden = false;
+      if(txt){ var e = q('#lockmsg'); if(e) e.textContent = txt; }
+    }
+  }
+  function unlock(){
+    var a = q('#app'), l = q('#lock');
+    if(l) l.hidden = true;
+    if(a) a.hidden = false;
+    load();
+    setSync('connexion…', 'wait');
+    render();
+    pull().then(function(){ ensureFirstCurve(); if(pending().length) flush(true); });
+    setInterval(function(){ if(!document.hidden) pull(); }, 60000);
+  }
+
+  /* ---------------- stockage local + envoi ---------------- */
+  function save(){ try{ localStorage.setItem(KEY, JSON.stringify(LOG)); }catch(e){} }
+  function load(){
+    var raw = null;
+    try{ raw = localStorage.getItem(KEY); }catch(e){}
+    if(raw){
+      try{
+        var p = JSON.parse(raw);
+        if(Array.isArray(p)) LOG = p.filter(function(e){ return e && e.u && e.k; });
+      }catch(e){}
+    }
+  }
+  function pending(){ return LOG.filter(function(e){ return !e.srv; }); }
+
+  function post(ev){
+    return CR.encrypt(MEDPUBKEY, JSON.stringify({ u:ev.u, k:ev.k, g:ev.g, v:ev.v, t:ev.t, d:ev.d, id:ev.id, n:ev.n }))
+      .then(function(blob){
+        return fetch(CFG.action, {
+          method: 'POST', mode: 'no-cors', cache: 'no-store',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+          body: CFG.entry + '=' + encodeURIComponent(blob)
+        });
+      });
+  }
+  function flush(force){
+    if(posting) return;
+    var list = pending().filter(function(e){
+      if((e.try || 0) >= 3) return false;
+      return force || (Date.now() - (e.at || 0) > 45000);
+    });
+    if(!list.length) return;
+    posting = true;
+    var i = 0, fails = 0;
+    function next(){
+      if(i >= list.length){
+        posting = false; save();
+        var p = pending().length;
+        if(p){ setSync('envoi…', 'wait'); setTimeout(pull, 3000); setTimeout(pull, 10000); }
+        else setSync('en ligne', 'ok');
+        return;
+      }
+      var e = list[i++];
+      e.at = Date.now(); e.try = (e.try || 0) + 1; save();
+      post(e).then(function(){
+        fails = 0; setTimeout(next, 120);
+      }, function(){
+        fails++;
+        if(fails < 2) setTimeout(next, 1500);
+        else { posting = false; setSync('hors ligne — ' + pending().length + ' en attente', 'err'); }
+      });
+    }
+    setSync('envoi…', 'wait');
+    next();
+  }
+  function jsonp(url){
+    return new Promise(function(res, rej){
+      var cb = '__c' + Math.random().toString(36).slice(2);
+      var s = document.createElement('script');
+      var done = false;
+      window[cb] = function(d){ if(done) return; done = true; delete window[cb]; res(d); };
+      s.src = url + (url.indexOf('?') < 0 ? '?' : '&') + 'tqx=responseHandler:' + cb + '&_=' + Date.now();
+      s.onerror = function(){ if(done) return; done = true; delete window[cb]; rej(new Error('réseau')); };
+      document.head.appendChild(s);
+      setTimeout(function(){ if(!done){ done = true; try{ delete window[cb]; }catch(e){} rej(new Error('délai')); } }, 12000);
+    });
+  }
+  function decodeOne(raw){
+    var s = String(raw || '').trim();
+    if(!s) return Promise.resolve(null);
+    if(s.charAt(0) === '{') return Promise.resolve(null);   /* ancienne page (7 courbes) : pas nous */
+    return CR.decrypt(MEDK, s).then(function(txt){
+      var ev = JSON.parse(txt);
+      if(!ev || !ev.u || !ev.k) return null;
+      ev.own = 'm'; ev.srv = 1; return ev;
+    }).catch(function(){
+      return CR.decrypt(GK, s).then(function(txt){
+        var g = JSON.parse(txt);
+        if(!g || !g.u) return null;
+        return { u: g.u, k:'add', g: GUEST, v: g.v, t: g.t, own:'g', srv: 1 };
+      }).catch(function(){ return null; });
+    });
+  }
+  function decodeRows(cells){
+    var out = [], i = 0;
+    function step(){
+      if(i >= cells.length) return Promise.resolve(out);
+      var raw = cells[i++];
+      return decodeOne(raw).then(function(ev){ if(ev) out.push(ev); return step(); });
+    }
+    return step();
+  }
+  function pull(){
+    if(pulling || !SHEET) return Promise.resolve();
+    pulling = true; lastPull = Date.now();
+    return jsonp('https://docs.google.com/spreadsheets/d/' + SHEET + '/gviz/tq')
+      .then(function(d){
+        var rows = (d && d.table && d.table.rows) ? d.table.rows : [];
+        var cells = [];
+        rows.forEach(function(r){
+          var cell = r && r.c ? r.c[1] : null;
+          var v = cell ? cell.v : null;
+          if(typeof v === 'string' && v) cells.push(v);
+        });
+        var ct = 0;
+        cells.forEach(function(c){ if(String(c).trim().charAt(0) !== '{') ct++; });
+        return decodeRows(cells).then(function(srv){ return { srv: srv, total: ct }; });
+      })
+      .then(function(res){
+        var srv = res.srv;
+        if(res.total && !srv.length){
+          msg('Aucune entrée lisible avec la clé de ce lien : la clé ne correspond pas aux données.', true);
+        }
+        var seen = {}, uniq = [];
+        srv.forEach(function(e){ if(seen[e.u]) return; seen[e.u] = 1; uniq.push(e); });
+        var keep = LOG.filter(function(e){ return !e.srv && !seen[e.u]; });
+        LOG = uniq.concat(keep);
+        save(); render();
+        var p = pending();
+        if(p.length){
+          var late = p.some(function(e){ return Date.now() - (e.at || 0) > 45000; });
+          if(late){ setSync('envoi…', 'wait'); flush(); } else setSync('envoi…', 'wait');
+        } else setSync('en ligne', 'ok');
+      })
+      .catch(function(){
+        setSync(pending().length ? ('hors ligne — ' + pending().length + ' en attente') : 'hors ligne', 'err');
+      })
+      .then(function(){ pulling = false; });
+  }
+
+  /* ---------------- état ---------------- */
+  function state(){
+    var lastClear = -1, i;
+    for(i = 0; i < LOG.length; i++) if(LOG[i].k === 'clear') lastClear = i;
+    var defs = {}, order = [], delCurve = {}, dels = {};
+    for(i = 0; i < LOG.length; i++){
+      var e = LOG[i];
+      if(e.k === 'curve' && e.id){
+        if(!defs[e.id]){ defs[e.id] = { id:e.id, n:'' }; order.push(e.id); }
+        if(e.n != null) defs[e.id].n = String(e.n);
+        delete delCurve[e.id];
+      } else if(e.k === 'curve-del' && e.d){
+        delCurve[e.d] = 1;
+      } else if(e.k === 'del' && e.d){
+        dels[e.d] = 1;
+      }
+    }
+    if(!defs[GUEST]){ defs[GUEST] = { id:GUEST, n:'' }; order.push(GUEST); }
+    var pts = [];
+    for(i = lastClear + 1; i < LOG.length; i++){
+      var ev = LOG[i];
+      if(ev.k !== 'add') continue;
+      if(dels[ev.u]) continue;
+      var d = new Date(ev.t), v = clampV(ev.v);
+      if(isNaN(d) || v == null) continue;
+      var cid = ev.g || (ev.own === 'g' ? GUEST : FIRST);
+      pts.push({ id: ev.u, curve: cid, t: d, v: v });
+    }
+    var curves = order.filter(function(id){ return !delCurve[id]; }).map(function(id){
+      return { id: id, n: defs[id].n, guest: id === GUEST };
+    });
+    return { curves: curves, points: pts };
+  }
+  function curveName(c){ return c.n || (c.guest ? 'Invité' : 'Ma courbe'); }
+
+  /* ---------------- graphiques ---------------- */
+  function seriesOf(pts, mode){
+    if(mode === 'moment'){
+      return pts.map(function(p){
+        return { t:p.t, v:p.v, n:1, label:fmtTime(p.t), tip:num(p.v) + ' · ' + fmtDate(p.t) + ' ' + fmtTime(p.t) };
+      });
+    }
+    var map = {}, order = [];
+    pts.forEach(function(p){
+      var key = (mode === 'mois') ? ym(p.t) : ymd(p.t);
+      if(!map[key]){ map[key] = { t:p.t, sum:0, n:0 }; order.push(key); }
+      map[key].sum += p.v; map[key].n++;
+    });
+    return order.map(function(k){
+      var o = map[k], avg = o.sum / o.n;
+      return { t:o.t, v:avg, n:o.n,
+        label:(mode === 'mois') ? fmtMonth(o.t) : fmtShort(o.t),
+        tip:'moyenne ' + num(avg.toFixed(1)) + ' · ' + ((mode === 'mois') ? fmtMonth(o.t) : fmtDate(o.t)) + ' (' + o.n + (o.n > 1 ? ' points' : ' point') + ')' };
+    });
+  }
+  function chartSvg(pts, color, mode){
+    var W = 168, H = 136, PL = 18, PR = 7, PT = 9, PB = 17;
+    var iw = W - PL - PR, ih = H - PT - PB;
+    var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="xMidYMid meet" role="img">';
+    function Y(v){ return PT + ih - ((v - VMIN) / (VMAX - VMIN)) * ih; }
+    [VMIN, 5, VMAX].forEach(function(v){
+      var y = Y(v);
+      s += '<line x1="' + PL + '" x2="' + (PL+iw) + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) + '" stroke="#242b36" stroke-width="1"/>';
+      s += '<text x="' + (PL-4) + '" y="' + (y+3).toFixed(1) + '" fill="#8f9cb1" font-size="8.5" text-anchor="end">' + v + '</text>';
+    });
+    var S = seriesOf(pts, mode);
+    if(!S.length){
+      s += '<text x="' + (PL + iw/2) + '" y="' + (PT + ih/2) + '" fill="#8f9cb1" font-size="9" text-anchor="middle">aucun point</text>';
+      return s + '</svg>';
+    }
+    var n = S.length, X;
+    if(mode === 'moment'){
+      var t0 = S[0].t.getTime(), t1 = S[n-1].t.getTime(), span = t1 - t0;
+      X = function(i){ return (n === 1 || !span) ? PL + iw/2 : PL + iw * ((S[i].t.getTime() - t0) / span); };
+    } else {
+      X = function(i){ return (n === 1) ? PL + iw/2 : PL + iw * (i / (n - 1)); };
+    }
+    var d = '', i;
+    for(i = 0; i < n; i++) d += (i ? ' L' : 'M') + X(i).toFixed(1) + ' ' + Y(S[i].v).toFixed(1);
+    if(n > 1){
+      s += '<path d="' + d + ' L' + X(n-1).toFixed(1) + ' ' + (PT+ih) + ' L' + X(0).toFixed(1) + ' ' + (PT+ih) + ' Z" fill="' + color + '" opacity=".12"/>';
+      s += '<path d="' + d + '" fill="none" stroke="' + color + '" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>';
+    }
+    for(i = 0; i < n; i++){
+      s += '<circle cx="' + X(i).toFixed(1) + '" cy="' + Y(S[i].v).toFixed(1) + '" r="3" fill="' + color + '">' +
+           '<title>' + esc(S[i].tip) + '</title></circle>';
+    }
+    var idxs = (n === 1) ? [0] : (n === 2 ? [0,1] : [0, n-1]);
+    idxs.forEach(function(ix){
+      var anchor = (n === 1) ? 'middle' : (ix === 0 ? 'start' : 'end');
+      var x = (n === 1) ? PL + iw/2 : X(ix);
+      s += '<text x="' + x.toFixed(1) + '" y="' + (H-4) + '" fill="#8f9cb1" font-size="8.5" text-anchor="' + anchor + '">' + esc(S[ix].label) + '</text>';
+    });
+    return s + '</svg>';
+  }
+
+  /* ---------------- affichage ---------------- */
+  function padHtml(){
+    var s = '';
+    for(var v = VMIN; v <= VMAX; v++) s += '<button type="button" class="key" data-v="' + v + '">' + v + '</button>';
+    return s;
+  }
+  function render(){
+    if(!MEDK) return;
+    var st = state();
+    var mine = st.curves.filter(function(c){ return !c.guest; });
+    var guest = st.curves.filter(function(c){ return c.guest; })[0];
+    var gPts = guest ? st.points.filter(function(p){ return p.curve === GUEST; }) : [];
+    var mPts = st.points.filter(function(p){ return p.curve !== GUEST; });
+
+    q('#summary').textContent = (gPts.length + mPts.length)
+      ? ('Moi : ' + mPts.length + (mPts.length > 1 ? ' points' : ' point') + ' · Invité : ' + gPts.length + (gPts.length > 1 ? ' points' : ' point'))
+      : 'Aucun point pour l\'instant';
+
+    var grid = q('#grid');
+    grid.innerHTML = '';
+    var list = mine.concat(guest ? [guest] : []);
+    if(!list.length) grid.innerHTML = '<p class="empty">Aucune courbe. Touche « Nouvelle courbe ».</p>';
+
+    list.forEach(function(c, idx){
+      var color = c.guest ? '#4fd1c5' : COLORS[idx % COLORS.length];
+      var pts = st.points.filter(function(p){ return p.curve === c.id; });
+      var last = pts.length ? pts[pts.length-1] : null;
+      var card = document.createElement('section');
+      card.className = 'card gcard' + (c.guest ? ' guest' : '');
+      card.setAttribute('data-id', c.id);
+      card.innerHTML =
+        '<div class="head">' +
+          (c.guest ? '<span class="tag inv">Invité</span>' : '<span class="dot" style="background:' + color + '"></span>') +
+          '<input class="gname" type="text" maxlength="28" value="' + esc(c.n) + '" placeholder="' + (c.guest ? 'Invité' : 'Nom de la courbe') + '" aria-label="Nom de la courbe">' +
+          '<span class="gcount">' + pts.length + (pts.length > 1 ? ' pts' : ' pt') + '</span>' +
+          (c.guest ? '' : '<button class="del" type="button" aria-label="Supprimer la courbe">\u00D7</button>') +
+        '</div>' +
+        '<div class="chart"></div>' +
+        (c.guest
+          ? '<p class="last">' + (pts.length ? ('Dernier : ' + num(last.v) + ' · ' + fmtDate(last.t) + ' ' + fmtTime(last.t)) : 'Se remplit avec ton lien invité.') + '</p>'
+          : '<div class="pad">' + padHtml() + '</div><p class="last">' + (pts.length ? ('Dernier : ' + num(last.v) + ' · ' + fmtDate(last.t) + ' ' + fmtTime(last.t)) : 'Touche un chiffre pour ajouter un point.') + '</p>');
+      q('.chart', card).innerHTML = chartSvg(pts, color, view);
+
+      var inp = q('.gname', card);
+      inp.addEventListener('change', function(){ renameCurve(c.id, this.value); });
+      inp.addEventListener('keydown', function(ev){ if(ev.key === 'Enter'){ ev.preventDefault(); this.blur(); } });
+      var del = q('.del', card);
+      if(del) del.addEventListener('click', function(){
+        if(confirm('Supprimer la courbe « ' + curveName(c) + ' » et ses ' + pts.length + ' point(s) ?')){
+          LOG.push({ u: uid(), k:'curve-del', d: c.id, own:'m' });
+          save(); render(); msg('Courbe supprimée.'); flush(true);
+        }
+      });
+      var keys = card.querySelectorAll('.pad .key');
+      for(var i = 0; i < keys.length; i++){
+        keys[i].addEventListener('click', function(){
+          var val = Number(this.getAttribute('data-v'));
+          addPoint(c.id, val, card);
+        });
+      }
+      grid.appendChild(card);
+    });
+    renderList(st);
+  }
+  function renderList(st){
+    var ul = q('#list');
+    if(!ul) return;
+    ul.innerHTML = '';
+    var byId = {};
+    st.curves.forEach(function(c){ byId[c.id] = c; });
+    var list = st.points.slice().reverse();
+    if(!list.length){
+      var li0 = document.createElement('li');
+      li0.className = 'muted';
+      li0.textContent = 'Aucune entree pour l\'instant.';
+      ul.appendChild(li0);
+      return;
+    }
+    list.slice(0, 10).forEach(function(e){
+      var c = byId[e.curve] || { id:e.curve, n:'', guest:e.curve === GUEST };
+      var li = document.createElement('li');
+      var chip = document.createElement('span');
+      chip.className = 'chip';
+      chip.style.background = c.guest ? '#4fd1c5' : '#e8b64c';
+      chip.textContent = c.guest ? 'I' : 'M';
+      var nm = document.createElement('span');
+      nm.className = 'nm'; nm.textContent = curveName(c);
+      var val = document.createElement('span');
+      val.className = 'val'; val.textContent = num(e.v);
+      var t = document.createElement('span');
+      t.className = 't'; t.textContent = fmtDate(e.t) + ' · ' + fmtTime(e.t);
+      var b = document.createElement('button');
+      b.type = 'button'; b.textContent = '\u00D7'; b.setAttribute('aria-label', 'Supprimer');
+      b.addEventListener('click', function(){ removePoint(e.id); });
+      li.appendChild(chip); li.appendChild(nm); li.appendChild(val); li.appendChild(t); li.appendChild(b);
+      ul.appendChild(li);
+    });
+    if(list.length > 10){
+      var li = document.createElement('li');
+      li.className = 'muted';
+      li.textContent = '+ ' + (list.length - 10) + ' entrees plus anciennes';
+      ul.appendChild(li);
+    }
+  }
+
+  function setView(v){
+    view = (v === 'jour' || v === 'mois') ? v : 'moment';
+    try{ localStorage.setItem('intensite-vue', view); }catch(e){}
+    ['moment','jour','mois'].forEach(function(k){
+      var b = q('#v' + k.charAt(0).toUpperCase() + k.slice(1));
+      if(b) b.classList.toggle('on', k === view);
+    });
+    render();
+  }
+
+  /* ---------------- actions ---------------- */
+  function addPoint(curveId, value, card){
+    var v = clampV(value);
+    if(v == null || !curveId) return;
+    var t = new Date();
+    LOG.push({ u: uid(), k:'add', g: curveId, v: v, t: t.toISOString(), own:'m' });
+    save(); render();
+    var st = state();
+    var c = st.curves.filter(function(x){ return x.id === curveId; })[0];
+    msg('Enregistré : ' + num(v) + ' · ' + curveName(c || { id:curveId, n:'' }) + ' · ' + fmtTime(t));
+    flash(curveId);
+    flush(true);
+  }
+  function flash(id){
+    var el = document.querySelector('#grid .gcard[data-id="' + id + '"]');
+    if(!el) return;
+    el.classList.add('flash');
+    setTimeout(function(){ el.classList.remove('flash'); }, 900);
+  }
+  function removePoint(id){
+    LOG.push({ u: uid(), k:'del', d: id, own:'m' });
+    save(); render(); msg('Entrée supprimée.'); flush(true);
+  }
+  function renameCurve(id, name){
+    name = String(name || '').trim().slice(0, 28);
+    LOG.push({ u: uid(), k:'curve', id: id, n: name, own:'m' });
+    save(); render(); flush(true);
+  }
+  function newCurve(name){
+    name = String(name || '').trim().slice(0, 28);
+    var id = 'c' + uid();
+    LOG.push({ u: uid(), k:'curve', id: id, n: name || 'Nouvelle courbe', own:'m' });
+    save(); render();
+    msg('Courbe « ' + (name || 'Nouvelle courbe') + ' » créée.');
+    flush(true);
+  }
+  function ensureFirstCurve(){
+    var st = state();
+    if(st.curves.some(function(c){ return !c.guest; })) return;
+    if(LOG.some(function(e){ return e.k === 'curve' && e.id === FIRST; })) return;
+    LOG.push({ u: uid(), k:'curve', id: FIRST, n: 'Ma courbe', own:'m' });
+    save(); render(); flush(true);
+  }
+  function download(name, text, mime){
+    var blob = new Blob([text], { type: mime });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  }
+  function toCsv(){
+    var st = state(), byId = {};
+    st.curves.forEach(function(c){ byId[c.id] = c; });
+    var rows = ['courbe;qui;date;heure;intensite'];
+    st.points.forEach(function(p){
+      var c = byId[p.curve] || { guest: p.curve === GUEST, n: '' };
+      rows.push([curveName(c).replace(/;/g,','), (c.guest ? 'invite' : 'moi'), fmtDate(p.t), fmtTime(p.t), p.v].join(';'));
+    });
+    return '\ufeff' + rows.join('\r\n');
+  }
+
+  ['moment','jour','mois'].forEach(function(k){
+    var b = q('#v' + k.charAt(0).toUpperCase() + k.slice(1));
+    if(b) b.addEventListener('click', function(){ setView(k); });
+  });
+  q('#newCurve').addEventListener('click', function(){
+    var row = q('#newRow');
+    row.hidden = false;
+    q('#newName').value = '';
+    q('#newName').focus();
+    q('#newCurve').hidden = true;
+  });
+  q('#newOk').addEventListener('click', function(){
+    newCurve(q('#newName').value);
+    q('#newRow').hidden = true;
+    q('#newCurve').hidden = false;
+  });
+  q('#newName').addEventListener('keydown', function(ev){
+    if(ev.key === 'Enter'){ ev.preventDefault(); q('#newOk').click(); }
+  });
+  q('#undo').addEventListener('click', function(){
+    var st = state();
+    if(!st.points.length){ msg('Rien à annuler.', true); return; }
+    removePoint(st.points[st.points.length-1].id);
+    msg('Dernier point annulé.');
+  });
+  q('#refresh').addEventListener('click', function(){ setSync('actualisation…', 'wait'); pull(); });
+  q('#csv').addEventListener('click', function(){ download('intensite.csv', toCsv(), 'text/csv;charset=utf-8'); });
+  q('#clr').addEventListener('click', function(){
+    var st = state();
+    if(!st.points.length){ msg('Déjà vide.'); return; }
+    if(confirm('Effacer les ' + st.points.length + ' points (les tiens et ceux de l\'invité) ? Les courbes restent.')){
+      LOG.push({ u: uid(), k:'clear', own:'m' });
+      save(); render(); msg('Tous les points sont effacés.'); flush(true);
+    }
+  });
+  (function(){
+    var el = q('#inviteUrl');
+    if(el) el.value = CFG.invite;
+    var b = q('#copyInvite');
+    if(!b) return;
+    b.addEventListener('click', function(){
+      var done = function(){ msg('Lien invité copié.'); b.textContent = 'Copié ✓'; setTimeout(function(){ b.textContent = 'Copier'; }, 1800); };
+      var v = CFG.invite;
+      if(navigator.clipboard && navigator.clipboard.writeText){
+        navigator.clipboard.writeText(v).then(done, function(){ fallback(v, done); });
+      } else fallback(v, done);
+    });
+    function fallback(v, done){
+      var i = q('#inviteUrl');
+      try{ i.removeAttribute('readonly'); i.select(); i.setSelectionRange(0, 999); document.execCommand('copy'); i.setAttribute('readonly','readonly'); done(); }
+      catch(e){ msg('Sélectionne le lien et copie-le.', true); }
+    }
+  })();
+
+  document.addEventListener('visibilitychange', function(){
+    if(!document.hidden && Date.now() - lastPull > 30000) pull();
+  });
+
+  /* ---------------- démarrage ---------------- */
+  setView(view);
+  boot();
+})();
+
+</script>
+</body>
+</html>
