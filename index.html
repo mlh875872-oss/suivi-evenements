@@ -207,8 +207,8 @@
   function flush(force){
     if(posting) return;
     var list = pending().filter(function(e){
-      if((e.try || 0) >= 6) return false;
-      return force || (Date.now() - (e.at || 0) > 6000);
+      if((e.try || 0) >= 3) return false;
+      return force || (Date.now() - (e.at || 0) > 45000);
     });
     if(!list.length) return;
     posting = true;
@@ -269,8 +269,11 @@
         var keep = LOG.filter(function(e){ return !e.srv && !seen[e.u]; });
         LOG = srv.concat(keep);
         save(); render(); syncNameInputs();
-        var p = pending().length;
-        if(p){ setSync('envoi…', 'wait'); flush(); } else setSync('en ligne', 'ok');
+        var p = pending();
+        if(p.length){
+          var late = p.some(function(e){ return Date.now() - (e.at || 0) > 45000; });
+          if(late){ setSync('envoi…', 'wait'); flush(); } else setSync('envoi…', 'wait');
+        } else setSync('en ligne', 'ok');
       })
       .catch(function(){
         setSync(pending().length ? ('hors ligne — ' + pending().length + ' en attente') : 'hors ligne', 'err');
