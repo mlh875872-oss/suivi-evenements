@@ -14,7 +14,7 @@
   html,body{margin:0;background:var(--bg);color:var(--txt)}
   body{font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
        padding:16px 12px 44px;max-width:620px;margin:0 auto}
-  h1{font-size:21px;margin:0 0 3px;letter-spacing:-.2px}
+  h1{font-size:21px;margin:0 0 3px;letter-spacing:-.2px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
   .sub{color:var(--dim);font-size:13px;margin:0 0 14px}
   .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
   .lbl{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--dim);margin-bottom:7px}
@@ -35,7 +35,7 @@
   .msg.err{color:var(--red)}
   #summary{color:var(--dim);font-size:12px;margin:0 0 12px;text-align:center}
   .seg{display:flex;background:#0b0e13;border:1px solid var(--line);border-radius:11px;padding:3px;gap:2px}
-  .seg button{border:0;background:transparent;color:var(--dim);font-size:12px;font-weight:600;padding:7px 10px;border-radius:8px;cursor:pointer}
+  .seg button{border:0;background:transparent;color:var(--dim);font-size:12px;font-weight:600;padding:7px 10px;border-radius:8px;cursor:pointer;flex:1 1 0}
   .seg button.on{background:var(--gold);color:#1a1200}
   .gcard{padding:12px 12px 10px}
   .gcard.flash{border-color:var(--gold);box-shadow:0 0 0 2px rgba(232,182,76,.22)}
@@ -69,17 +69,11 @@
   .pill.ok{color:#0d1a12;background:var(--teal);border-color:var(--teal)}
   .pill.wait{color:#1a1200;background:var(--gold);border-color:var(--gold)}
   .pill.err{color:#2a0b0b;background:var(--red);border-color:var(--red)}
-  .steps{margin:8px 0 10px;padding-left:18px;color:var(--dim);font-size:13px}
-  .steps li{margin:5px 0}
-  .steps a{color:var(--gold)}
-  #tok{width:100%;padding:12px;border-radius:11px;border:1px solid var(--line);background:#0b0e13;
-       color:var(--txt);font:inherit;font-size:14px}
-  #tok:focus{border-color:var(--gold);outline:none}
   footer{color:var(--dim);font-size:11px;text-align:center;margin-top:18px}
 </style>
 </head>
 <body>
-<h1>Mes 7 courbes</h1>
+<h1>Mes 7 courbes <span id="sync" class="pill">connexion…</span></h1>
 <p class="sub">Tape un numéro de 1 à 7 : le point s'ajoute à la courbe de ce numéro. Tu peux donner un nom à chaque courbe.</p>
 
 <section class="card">
@@ -93,15 +87,13 @@
   <p id="msg" class="msg" aria-live="polite"></p>
 </section>
 
-<p id="summary">0 point au total</p>
+<p id="summary">…</p>
 
 <section class="card" style="padding:10px 12px">
-  <div class="head" style="margin:0">
-    <h2>Axe des courbes</h2>
-    <div class="seg">
-      <button id="mTime" class="on" type="button">Par date</button>
-      <button id="mHour" type="button">Par heure du jour</button>
-    </div>
+  <div class="head"><h2>Axe des courbes</h2></div>
+  <div class="seg">
+    <button id="mTime" class="on" type="button">Par date</button>
+    <button id="mHour" type="button">Par heure du jour</button>
   </div>
 </section>
 
@@ -113,25 +105,7 @@
 </section>
 
 <section class="card">
-  <div class="head"><h2>GitHub</h2><span id="syncState" class="pill">hors ligne</span></div>
-  <div id="ghOff">
-    <p class="note" style="margin-top:0">Pour garder chaque ajout et chaque nom sur GitHub (et les retrouver depuis un autre appareil), connecte ton compte une seule fois :</p>
-    <ol class="steps">
-      <li><a id="tokLink" href="https://github.com/settings/tokens/new?scopes=public_repo&amp;description=courbes-evenements" target="_blank" rel="noopener">Ouvre la page des jetons GitHub</a> (le droit <b>public_repo</b> est déjà coché).</li>
-      <li>En bas : <b>Generate token</b>, puis copie le jeton affiché (<code>ghp_...</code>).</li>
-      <li>Colle-le ici et appuie sur <b>Connecter</b>.</li>
-    </ol>
-    <input id="tok" type="password" placeholder="ghp_..." autocomplete="off" spellcheck="false">
-    <button id="connect" class="btn">Connecter</button>
-    <p class="note">Le jeton reste dans ce navigateur, il n'est écrit nulle part dans la page publique.</p>
-  </div>
-  <div id="ghOn" hidden>
-    <p class="note" style="margin-top:0">Chaque point ajouté est enregistré dans le dépôt <b>suivi-evenements</b>.</p>
-    <button id="disconnect" class="ghost">Déconnecter cet appareil</button>
-  </div>
-</section>
-
-<section class="card">
+  <div class="head"><h2>Outils</h2><button id="refresh" class="link">Actualiser</button></div>
   <div class="tools">
     <button id="csv" class="ghost">Exporter en CSV</button>
     <button id="json" class="ghost">Sauvegarde JSON</button>
@@ -139,322 +113,201 @@
     <button id="clr" class="ghost danger">Tout effacer</button>
   </div>
   <input id="file" type="file" accept="application/json,.json" hidden>
+  <p class="note">Tes points sont enregistrés en ligne dans ta feuille Google « Suivi événements — journal (réponses) ». Rien à installer : tu les retrouves sur n'importe quel appareil en ouvrant cette page.</p>
 </section>
 
-<footer>Les données restent aussi dans ce navigateur, en secours.</footer>
+<footer>Page publique : toute personne qui a le lien peut voir les points et en ajouter.</footer>
 
 <script>
 (function(){
   'use strict';
-  var KEY = 'courbe-evenements-v1';
-  var TOKEN_KEY = 'courbe-gh-token';
-  var GH = { owner:'mlh875872-oss', repo:'suivi-evenements', path:'data.json', branch:'main' };
+  /* ---- enregistrement en ligne : Google Forms -> Google Sheets (compte de Med) ---- */
+  var CFG = {
+    action: 'https://docs.google.com/forms/d/e/1FAIpQLScNYuO_hG18-yAvK4ZrUhvR3sSir412U7bMPg7nL9D2J8lZwg/formResponse',
+    entry:  'entry.1107337261',
+    sheet:  '1dUoH_DUzOVbtK5A_nq_PnKXWIoCz1v9nd4AO689O68Q'
+  };
+  var KEY = 'courbe-log-v2';
+  var OLDKEY = 'courbe-evenements-v1';
   var NG = 7;
   var COLORS = ['#e8b64c','#4fd1c5','#f87171','#8ab4f8','#c084fc','#facc15','#34d399'];
-  var state = load();
+  var LOG = [];          // liste ordonnée des événements : {u,k,c,t,d,n,srv}
   var mode = 'date';
-  var sha = null;
-  try{ var savedMode = localStorage.getItem('courbe-mode'); if(savedMode === 'hour' || savedMode === 'date') mode = savedMode; }catch(e){}
   var cards = {};
+  var posting = false, pulling = false;
 
-  function q(sel, root){ return (root || document).querySelector(sel); }
+  try{ var sm = localStorage.getItem('courbe-mode'); if(sm === 'hour' || sm === 'date') mode = sm; }catch(e){}
+
+  function q(s, r){ return (r || document).querySelector(s); }
   function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
   function pad(n){ return (n < 10 ? '0' : '') + n; }
   function ymd(d){ return d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate()); }
   function fmtDate(d){ return pad(d.getDate()) + '/' + pad(d.getMonth()+1) + '/' + d.getFullYear(); }
   function fmtShort(d){ return pad(d.getDate()) + '/' + pad(d.getMonth()+1); }
   function fmtTime(d){ return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
-  function esc(s){
-    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-  }
+  function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
   function rgba(hex, a){
     var h = String(hex).replace('#','');
-    var r = parseInt(h.substr(0,2),16), g = parseInt(h.substr(2,2),16), b = parseInt(h.substr(4,2),16);
-    return 'rgba(' + r + ',' + g + ',' + b + ',' + a + ')';
-  }
-
-  /* ---------- stockage local ---------- */
-  function normalize(e){
-    if(!e) return null;
-    var d = new Date(e.t);
-    if(isNaN(d)) return null;
-    var raw = (e.g != null) ? e.g : e.n;
-    var g = Number(raw);
-    if(!isFinite(g)) return null;
-    g = Math.round(g);
-    if(!(g >= 1 && g <= NG)) g = 1;
-    return { id: e.id || null, g: g, t: d.toISOString() };
-  }
-  function load(){
-    var st = { names:{}, events:[] };
-    try{
-      var raw = localStorage.getItem(KEY);
-      if(raw){
-        var p = JSON.parse(raw);
-        if(p && Array.isArray(p.events)){
-          p.events.forEach(function(e){
-            var n = normalize(e);
-            if(n){ if(!n.id) n.id = uid(); st.events.push({ id:n.id, g:n.g, t:n.t }); }
-          });
-        }
-        if(p && p.names && typeof p.names === 'object'){
-          for(var k = 1; k <= NG; k++){
-            var o = p.names[k];
-            if(!o) continue;
-            st.names[k] = (typeof o === 'string') ? { v:o, t:'' } : { v:String(o.v || ''), t:String(o.t || '') };
-          }
-        }
-      }
-    }catch(err){}
-    return st;
-  }
-  function save(){ try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(err){} }
-  function nameOf(g){ var o = state.names[g]; return (o && o.v) ? o.v : ''; }
-  function labelOf(g){ return nameOf(g) || ('Graphique ' + g); }
-  function allSorted(){
-    return state.events.map(function(e){ return { id:e.id, g:e.g, t:new Date(e.t) }; })
-      .sort(function(a,b){ return a.t - b.t; });
-  }
-  function evsOf(g){
-    return allSorted().filter(function(e){ return e.g === g; });
+    return 'rgba(' + parseInt(h.substr(0,2),16) + ',' + parseInt(h.substr(2,2),16) + ',' + parseInt(h.substr(4,2),16) + ',' + a + ')';
   }
   function msg(text, isErr){
-    var el = q('#msg');
-    el.textContent = text || '';
-    el.className = 'msg' + (isErr ? ' err' : '');
-  }
-
-  /* ---------- GitHub ---------- */
-  function token(){ try{ return localStorage.getItem(TOKEN_KEY) || ''; }catch(e){ return ''; } }
-  function setToken(t){
-    try{ if(t) localStorage.setItem(TOKEN_KEY, t); else localStorage.removeItem(TOKEN_KEY); }catch(e){}
-  }
-  function ghHeaders(){
-    return {
-      'Authorization': 'Bearer ' + token(),
-      'Accept': 'application/vnd.github+json',
-      'X-GitHub-Api-Version': '2022-11-28',
-      'Content-Type': 'application/json'
-    };
-  }
-  function b64decode(b64){
-    var bin = atob(String(b64).replace(/\s/g,''));
-    var bytes = new Uint8Array(bin.length);
-    for(var i=0;i<bin.length;i++) bytes[i] = bin.charCodeAt(i);
-    return new TextDecoder('utf-8').decode(bytes);
-  }
-  function b64encode(str){
-    var bytes = new TextEncoder().encode(str), bin = '';
-    for(var i=0;i<bytes.length;i++) bin += String.fromCharCode(bytes[i]);
-    return btoa(bin);
-  }
-  function mergeEvents(list){
-    var seen = {}, added = 0;
-    state.events.forEach(function(e){ seen[e.id] = 1; });
-    (list || []).forEach(function(e){
-      var n = normalize(e);
-      if(!n) return;
-      var id = n.id || (n.g + '|' + n.t);
-      if(seen[id]) return;
-      seen[id] = 1;
-      state.events.push({ id:id, g:n.g, t:n.t });
-      added++;
-    });
-    return added;
-  }
-  function mergeNames(remote){
-    if(!remote || typeof remote !== 'object') return false;
-    var changed = false;
-    for(var k = 1; k <= NG; k++){
-      var r = remote[k];
-      if(!r) continue;
-      var rv = (typeof r === 'string') ? { v:r, t:'' } : { v:String(r.v || ''), t:String(r.t || '') };
-      var l = state.names[k];
-      if(!l || !l.v){
-        if(rv.v){ state.names[k] = rv; changed = true; }
-      } else if(rv.v && rv.t && l.t && rv.t > l.t && rv.v !== l.v){
-        state.names[k] = rv; changed = true;
-      }
-    }
-    return changed;
+    var el = q('#msg'); el.textContent = text || ''; el.className = 'msg' + (isErr ? ' err' : '');
   }
   function setSync(text, cls){
-    var el = q('#syncState');
-    el.textContent = text;
-    el.className = 'pill' + (cls ? ' ' + cls : '');
+    var el = q('#sync'); if(!el) return; el.textContent = text; el.className = 'pill' + (cls ? ' ' + cls : '');
   }
-  function pull(){
-    return fetch('https://api.github.com/repos/' + GH.owner + '/' + GH.repo + '/contents/' + GH.path + '?ref=' + GH.branch,
-      { headers: ghHeaders(), cache:'no-store' })
-      .then(function(r){
-        if(r.status === 404){ sha = null; return null; }
-        if(!r.ok) throw new Error('HTTP ' + r.status);
-        return r.json();
-      })
-      .then(function(j){
-        if(!j) return 0;
-        sha = j.sha;
-        var p = JSON.parse(b64decode(j.content));
-        var a = mergeEvents(p.events);
-        var b = mergeNames(p.names);
-        if(a || b){ save(); render(); syncNameInputs(); }
-        return a;
-      });
+
+  /* ---------------- stockage local + envoi ---------------- */
+  function save(){ try{ localStorage.setItem(KEY, JSON.stringify(LOG)); }catch(e){} }
+  function load(){
+    var raw = null;
+    try{ raw = localStorage.getItem(KEY); }catch(e){}
+    if(raw){
+      try{
+        var p = JSON.parse(raw);
+        if(Array.isArray(p)) LOG = p.filter(function(e){ return e && e.u && e.k; });
+      }catch(e){}
+    }
+    migrateOld();
   }
-  function doPush(message, isRetry){
-    var body = JSON.stringify({
-      version: 2,
-      updated: new Date().toISOString(),
-      names: state.names,
-      events: allSorted().map(function(e){ return { id:e.id, g:e.g, t:e.t.toISOString() }; })
-    });
-    var payload = { message: message, content: b64encode(body), branch: GH.branch };
-    if(sha) payload.sha = sha;
-    return fetch('https://api.github.com/repos/' + GH.owner + '/' + GH.repo + '/contents/' + GH.path, {
-      method: 'PUT', headers: ghHeaders(), body: JSON.stringify(payload)
-    }).then(function(r){
-      if((r.status === 409 || r.status === 422) && !isRetry){
-        return pull().then(function(){ return doPush(message, true); });
+  function migrateOld(){
+    var raw = null;
+    try{ raw = localStorage.getItem(OLDKEY); }catch(e){}
+    if(!raw) return;
+    try{
+      var p = JSON.parse(raw), n = 0;
+      if(p && Array.isArray(p.events)){
+        p.events.forEach(function(e){
+          var d = new Date(e && e.t), g = Math.round(Number(e && (e.g != null ? e.g : e.n)));
+          if(isNaN(d) || !isFinite(g)) return;
+          if(g < 1 || g > NG) g = 1;
+          LOG.push({ u: uid(), k:'add', c: g, t: d.toISOString() }); n++;
+        });
       }
-      if(!r.ok){
-        return r.text().then(function(){ throw new Error('HTTP ' + r.status + (r.status === 401 ? ' — jeton refusé' : '')); });
-      }
-      return r.json().then(function(j){
-        if(j && j.content && j.content.sha) sha = j.content.sha;
-        return true;
-      });
-    });
-  }
-  var pushing = false, again = false;
-  function push(message){
-    if(!token()) return;
-    if(pushing){ again = true; return; }
-    pushing = true;
-    setSync('sauvegarde…', 'wait');
-    doPush(message).then(function(){
-      setSync('sauvegardé ' + fmtTime(new Date()), 'ok');
-    }).catch(function(err){
-      setSync('échec ' + (err && err.message ? err.message : ''), 'err');
-    }).then(function(){
-      pushing = false;
-      if(again){ again = false; push('Sauvegarde'); }
-    });
-  }
-  function refreshGhUi(){
-    var on = !!token();
-    q('#ghOn').hidden = !on;
-    q('#ghOff').hidden = on;
-    if(on && q('#syncState').className.indexOf('ok') === -1 && !pushing) setSync('connecté', 'ok');
-    if(!on) setSync('hors ligne', '');
-  }
-  function connect(){
-    var t = (q('#tok').value || '').trim();
-    if(!t){ msg('Colle le jeton GitHub.', true); return; }
-    setToken(t);
-    q('#tok').value = '';
-    setSync('vérification…', 'wait');
-    fetch('https://api.github.com/repos/' + GH.owner + '/' + GH.repo, { headers: ghHeaders(), cache:'no-store' })
-      .then(function(r){
-        if(r.status === 401){ setToken(''); throw new Error('jeton refusé'); }
-        if(!r.ok) throw new Error('HTTP ' + r.status);
-        return r.json();
-      })
-      .then(function(repo){
-        if(repo && repo.permissions && repo.permissions.push === false){
-          throw new Error('ce jeton ne peut pas écrire dans le dépôt');
+      if(p && p.names){
+        for(var k = 1; k <= NG; k++){
+          var o = p.names[k], v = o ? (typeof o === 'string' ? o : o.v) : '';
+          if(v) LOG.push({ u: uid(), k:'name', c: k, n: String(v) });
         }
-        refreshGhUi();
-        msg('GitHub connecté. Les prochains ajouts partent sur le dépôt.');
-        return pull().then(function(){
-          if(state.events.length || Object.keys(state.names).length) return push('Connexion de la page');
-        });
-      })
-      .catch(function(err){
-        refreshGhUi();
-        msg('Connexion impossible : ' + (err && err.message ? err.message : 'erreur') + '.', true);
-        setSync('hors ligne', '');
+      }
+      try{ localStorage.removeItem(OLDKEY); }catch(e){}
+      if(n) save();
+    }catch(e){}
+  }
+  function pending(){ return LOG.filter(function(e){ return !e.srv; }); }
+
+  function post(ev){
+    var body = CFG.entry + '=' + encodeURIComponent(JSON.stringify({ u:ev.u, k:ev.k, c:ev.c, t:ev.t, d:ev.d, n:ev.n }));
+    return fetch(CFG.action, {
+      method: 'POST', mode: 'no-cors', cache: 'no-store',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+      body: body
+    });
+  }
+  function flush(force){
+    if(posting) return;
+    var list = pending().filter(function(e){
+      if((e.try || 0) >= 6) return false;
+      return force || (Date.now() - (e.at || 0) > 6000);
+    });
+    if(!list.length) return;
+    posting = true;
+    var i = 0, fails = 0;
+    function next(){
+      if(i >= list.length){
+        posting = false; save();
+        var p = pending().length;
+        if(p){ setSync('envoi…', 'wait'); setTimeout(pull, 3000); setTimeout(pull, 10000); }
+        else setSync('en ligne', 'ok');
+        return;
+      }
+      var e = list[i++];
+      e.at = Date.now(); e.try = (e.try || 0) + 1; save();
+      post(e).then(function(){
+        fails = 0; setTimeout(next, 120);
+      }, function(){
+        fails++;
+        if(fails < 2) setTimeout(next, 1500);
+        else { posting = false; setSync('hors ligne — ' + pending().length + ' en attente', 'err'); }
       });
-  }
-
-  /* ---------- ajout / suppression ---------- */
-  function flash(g){
-    var el = cards[g] && cards[g].el;
-    if(!el) return;
-    el.classList.add('flash');
-    setTimeout(function(){ el.classList.remove('flash'); }, 1400);
-  }
-  function add(){
-    var raw = (q('#num').value || '').trim();
-    if(raw === ''){ msg('Tape un numéro de 1 à 7.', true); return; }
-    var g = Number(raw.replace(',', '.'));
-    if(!isFinite(g) || Math.round(g) !== g || g < 1 || g > NG){
-      msg('Choisis un numéro entre 1 et 7.', true); return;
     }
-    var t = new Date();
-    var w = q('#when').value;
-    if(w){ var d = new Date(w); if(!isNaN(d)) t = d; }
-    state.events.push({ id: uid(), g: g, t: t.toISOString() });
-    save(); render(); flash(g);
-    q('#num').value = ''; q('#when').value = '';
-    msg('Point ajouté à « ' + labelOf(g) + ' » — ' + fmtDate(t) + ' à ' + fmtTime(t));
-    q('#num').focus();
-    push('Point courbe ' + g + ' — ' + fmtDate(t) + ' ' + fmtTime(t));
+    setSync('envoi…', 'wait');
+    next();
   }
-  function removeEvent(id, silent){
-    state.events = state.events.filter(function(e){ return e.id !== id; });
-    save(); render();
-    if(!silent){ msg('Entrée supprimée.'); push('Suppression d\'un point'); }
+  function jsonp(url){
+    return new Promise(function(res, rej){
+      var cb = '__c' + Math.random().toString(36).slice(2);
+      var s = document.createElement('script');
+      var done = false;
+      window[cb] = function(d){ if(done) return; done = true; delete window[cb]; res(d); };
+      s.src = url + (url.indexOf('?') < 0 ? '?' : '&') + 'tqx=responseHandler:' + cb + '&_=' + Date.now();
+      s.onerror = function(){ if(done) return; done = true; delete window[cb]; rej(new Error('réseau')); };
+      document.head.appendChild(s);
+      setTimeout(function(){ if(!done){ done = true; try{ delete window[cb]; }catch(e){} rej(new Error('délai')); } }, 12000);
+    });
   }
-  function commitName(g, v){
-    v = String(v || '').trim().slice(0,40);
-    if(v === nameOf(g)) return;
-    state.names[g] = { v: v, t: new Date().toISOString() };
-    save(); render();
-    msg(v ? ('Courbe ' + g + ' nommée « ' + v + ' ».') : ('Nom de la courbe ' + g + ' effacé.'));
-    push('Nom courbe ' + g + ' : ' + (v || '(vide)'));
-  }
-
-  /* ---------- affichage ---------- */
-  function buildCards(){
-    var wrap = q('#cards');
-    wrap.innerHTML = '';
-    for(var g = 1; g <= NG; g++){
-      var sec = document.createElement('section');
-      sec.className = 'card gcard';
-      sec.id = 'g' + g;
-      sec.innerHTML =
-        '<div class="head">' +
-          '<span class="gnum" style="background:' + COLORS[g-1] + '">' + g + '</span>' +
-          '<input class="gname" type="text" maxlength="40" data-g="' + g + '" ' +
-            'placeholder="Nommer la courbe ' + g + '" aria-label="Nom de la courbe ' + g + '">' +
-          '<span class="gcount">0 pt</span>' +
-        '</div>' +
-        '<div class="chart"></div>' +
-        '<p class="note"></p>';
-      wrap.appendChild(sec);
-      cards[g] = {
-        el: sec,
-        name: q('.gname', sec),
-        count: q('.gcount', sec),
-        chart: q('.chart', sec),
-        note: q('.note', sec)
-      };
-      (function(gg){
-        var inp = cards[gg].name;
-        inp.value = nameOf(gg);
-        inp.addEventListener('change', function(){ commitName(gg, this.value); });
-        inp.addEventListener('keydown', function(ev){
-          if(ev.key === 'Enter'){ ev.preventDefault(); this.blur(); }
+  var lastPull = 0;
+  function pull(){
+    if(pulling) return Promise.resolve();
+    pulling = true; lastPull = Date.now();
+    return jsonp('https://docs.google.com/spreadsheets/d/' + CFG.sheet + '/gviz/tq')
+      .then(function(d){
+        var rows = (d && d.table && d.table.rows) ? d.table.rows : [];
+        var srv = [];
+        rows.forEach(function(r){
+          var cell = r && r.c ? r.c[1] : null;
+          var v = cell ? cell.v : null;
+          if(typeof v !== 'string') return;
+          var ev;
+          try{ ev = JSON.parse(v); }catch(e){ return; }
+          if(!ev || !ev.u || !ev.k) return;
+          ev.srv = 1; delete ev.at; delete ev.try;
+          srv.push(ev);
         });
-      })(g);
-    }
-  }
-  function syncNameInputs(){
-    for(var g = 1; g <= NG; g++){
-      if(cards[g] && document.activeElement !== cards[g].name) cards[g].name.value = nameOf(g);
-    }
+        var seen = {};
+        srv.forEach(function(e){ seen[e.u] = 1; });
+        var keep = LOG.filter(function(e){ return !e.srv && !seen[e.u]; });
+        LOG = srv.concat(keep);
+        save(); render(); syncNameInputs();
+        var p = pending().length;
+        if(p){ setSync('envoi…', 'wait'); flush(); } else setSync('en ligne', 'ok');
+      })
+      .catch(function(){
+        setSync(pending().length ? ('hors ligne — ' + pending().length + ' en attente') : 'hors ligne', 'err');
+      })
+      .then(function(){ pulling = false; });
   }
 
+  /* ---------------- état déduit du journal ---------------- */
+  function normalize(e){
+    var d = new Date(e.t), g = Math.round(Number(e.c));
+    if(isNaN(d) || !isFinite(g)) return null;
+    if(g < 1 || g > NG) g = 1;
+    return { id: e.u, g: g, t: d, srv: !!e.srv };
+  }
+  function snapshot(){
+    var lastClear = -1, i;
+    for(i = 0; i < LOG.length; i++) if(LOG[i].k === 'clear') lastClear = i;
+    var names = {}, dels = {}, adds = [];
+    for(i = 0; i < LOG.length; i++){
+      var e = LOG[i];
+      if(e.k === 'name'){ var g = Math.round(Number(e.c)); if(g >= 1 && g <= NG) names[g] = String(e.n || ''); }
+      else if(e.k === 'del' && e.d) dels[e.d] = 1;
+    }
+    for(i = lastClear + 1; i < LOG.length; i++){
+      var ev = LOG[i];
+      if(ev.k !== 'add') continue;
+      if(dels[ev.u]) continue;
+      var n = normalize(ev);
+      if(n) adds.push(n);
+    }
+    adds.sort(function(a,b){ return a.t - b.t; });
+    return { names: names, events: adds };
+  }
+  function nameOf(g, names){ return names[g] || ''; }
+  function labelOf(g, names){ return names[g] || ('Graphique ' + g); }
+
+  /* ---------------- graphiques ---------------- */
   function hourChart(pts, color){
     var W = 340, H = 176, PL = 32, PR = 14, PT = 14, PB = 32;
     var iw = W - PL - PR, ih = H - PT - PB;
@@ -489,14 +342,12 @@
     });
     return '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Points par heure du jour">' + s + '</svg>';
   }
-
   function chartSvg(pts, color, view){
     if(!pts.length) return '<div class="empty">La courbe apparaîtra au premier point.</div>';
     if(view === 'hour') return hourChart(pts, color);
     var W = 340, H = 176, PL = 32, PR = 14, PT = 14, PB = 32;
     var iw = W - PL - PR, ih = H - PT - PB, n = pts.length;
-    var step = 1;
-    var cand = [1,2,5,10,20,50,100,200,500,1000,2000,5000];
+    var step = 1, cand = [1,2,5,10,20,50,100,200,500,1000,2000,5000];
     for(var ci = 0; ci < cand.length; ci++){ step = cand[ci]; if(n / step <= 4) break; }
     var top = Math.max(Math.ceil(n / step) * step, step);
     var s = '', i, v, y, x;
@@ -540,25 +391,57 @@
     return '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Courbe">' + s + '</svg>';
   }
 
+  /* ---------------- affichage ---------------- */
+  function buildCards(){
+    var wrap = q('#cards');
+    wrap.innerHTML = '';
+    for(var g = 1; g <= NG; g++){
+      var sec = document.createElement('section');
+      sec.className = 'card gcard';
+      sec.id = 'g' + g;
+      sec.innerHTML =
+        '<div class="head">' +
+          '<span class="gnum" style="background:' + COLORS[g-1] + '">' + g + '</span>' +
+          '<input class="gname" type="text" maxlength="40" data-g="' + g + '" ' +
+            'placeholder="Nommer la courbe ' + g + '" aria-label="Nom de la courbe ' + g + '">' +
+          '<span class="gcount">0 pt</span>' +
+        '</div>' +
+        '<div class="chart"></div>' +
+        '<p class="note"></p>';
+      wrap.appendChild(sec);
+      cards[g] = { el: sec, name: q('.gname', sec), count: q('.gcount', sec), chart: q('.chart', sec), note: q('.note', sec) };
+      (function(gg){
+        var inp = cards[gg].name;
+        inp.addEventListener('change', function(){ commitName(gg, this.value); });
+        inp.addEventListener('keydown', function(ev){ if(ev.key === 'Enter'){ ev.preventDefault(); this.blur(); } });
+      })(g);
+    }
+  }
+  function syncNameInputs(){
+    var snap = snapshot();
+    for(var g = 1; g <= NG; g++){
+      if(cards[g] && document.activeElement !== cards[g].name) cards[g].name.value = nameOf(g, snap.names);
+    }
+  }
   function render(){
-    var all = allSorted(), total = all.length;
+    var snap = snapshot(), all = snap.events, total = all.length;
     q('#summary').textContent = total
       ? (total + (total > 1 ? ' points' : ' point') + ' au total · dernier le ' + fmtDate(all[total-1].t) + ' à ' + fmtTime(all[total-1].t))
       : 'Aucun point pour l\'instant';
     for(var g = 1; g <= NG; g++){
-      var pts = evsOf(g), c = cards[g];
+      var pts = all.filter(function(e){ return e.g === g; }), c = cards[g];
       if(!c) continue;
       c.count.textContent = pts.length + (pts.length > 1 ? ' pts' : ' pt');
       c.chart.innerHTML = chartSvg(pts, COLORS[g-1], mode);
       c.note.textContent = !pts.length ? '' : (mode === 'hour'
-        ? ('Nombre de points par heure du jour (0h → 23h).')
+        ? 'Nombre de points par heure du jour (0h → 23h).'
         : ('Ça commence le ' + fmtDate(pts[0].t) + ' à ' + fmtTime(pts[0].t) + '.'));
     }
-    renderList();
+    renderList(snap);
   }
-
-  function renderList(){
-    var all = allSorted().reverse(), ul = q('#list');
+  function renderList(snap){
+    var all = (snap ? snap.events : snapshot().events).slice().reverse(), ul = q('#list');
+    var names = snap ? snap.names : snapshot().names;
     ul.innerHTML = '';
     if(!all.length){
       var li0 = document.createElement('li');
@@ -572,7 +455,7 @@
       var chip = document.createElement('span');
       chip.className = 'chip'; chip.style.background = COLORS[e.g-1]; chip.textContent = e.g;
       var nm = document.createElement('span');
-      nm.className = 'nm'; nm.textContent = labelOf(e.g);
+      nm.className = 'nm'; nm.textContent = labelOf(e.g, names);
       var t = document.createElement('span');
       t.className = 't'; t.textContent = fmtDate(e.t) + ' · ' + fmtTime(e.t);
       var b = document.createElement('button');
@@ -588,8 +471,47 @@
       ul.appendChild(li);
     }
   }
+  function flash(g){
+    var el = cards[g] && cards[g].el;
+    if(!el) return;
+    el.classList.add('flash');
+    setTimeout(function(){ el.classList.remove('flash'); }, 1400);
+  }
 
-  /* ---------- export / import ---------- */
+  /* ---------------- actions ---------------- */
+  function add(){
+    var raw = (q('#num').value || '').trim();
+    if(raw === ''){ msg('Tape un numéro de 1 à 7.', true); return; }
+    var g = Number(raw.replace(',', '.'));
+    if(!isFinite(g) || Math.round(g) !== g || g < 1 || g > NG){
+      msg('Choisis un numéro entre 1 et 7.', true); return;
+    }
+    var t = new Date();
+    var w = q('#when').value;
+    if(w){ var d = new Date(w); if(!isNaN(d)) t = d; }
+    LOG.push({ u: uid(), k:'add', c: g, t: t.toISOString() });
+    save(); render(); flash(g);
+    q('#num').value = ''; q('#when').value = '';
+    var snap = snapshot();
+    msg('Point ajouté à « ' + labelOf(g, snap.names) + ' » — ' + fmtDate(t) + ' à ' + fmtTime(t));
+    q('#num').focus();
+    flush(true);
+  }
+  function removeEvent(id){
+    LOG.push({ u: uid(), k:'del', d: id });
+    save(); render();
+    msg('Entrée supprimée.');
+    flush(true);
+  }
+  function commitName(g, v){
+    v = String(v || '').trim().slice(0,40);
+    var cur = snapshot().names;
+    if(v === (cur[g] || '')) return;
+    LOG.push({ u: uid(), k:'name', c: g, n: v });
+    save(); render();
+    msg(v ? ('Courbe ' + g + ' nommée « ' + v + ' ».') : ('Nom de la courbe ' + g + ' effacé.'));
+    flush(true);
+  }
   function download(name, text, mime){
     var blob = new Blob([text], { type: mime });
     var a = document.createElement('a');
@@ -600,14 +522,12 @@
     setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 1500);
   }
   function toCsv(){
-    var rows = ['courbe;nom;date;heure;iso'];
-    allSorted().forEach(function(e){
-      rows.push([e.g, labelOf(e.g).replace(/;/g,','), fmtDate(e.t), fmtTime(e.t), e.t.toISOString()].join(';'));
+    var snap = snapshot(), rows = ['courbe;nom;date;heure;iso'];
+    snap.events.forEach(function(e){
+      rows.push([e.g, labelOf(e.g, snap.names).replace(/;/g,','), fmtDate(e.t), fmtTime(e.t), e.t.toISOString()].join(';'));
     });
     return '\ufeff' + rows.join('\r\n');
   }
-
-  /* ---------- UI ---------- */
   function setMode(m){
     mode = (m === 'hour') ? 'hour' : 'date';
     try{ localStorage.setItem('courbe-mode', mode); }catch(e){}
@@ -615,26 +535,26 @@
     q('#mHour').classList.toggle('on', mode === 'hour');
     render();
   }
+
   q('#mTime').addEventListener('click', function(){ setMode('date'); });
   q('#mHour').addEventListener('click', function(){ setMode('hour'); });
   q('#add').addEventListener('click', add);
   q('#num').addEventListener('keydown', function(ev){ if(ev.key === 'Enter'){ ev.preventDefault(); add(); } });
   q('#undo').addEventListener('click', function(){
-    var all = allSorted();
+    var all = snapshot().events;
     if(!all.length){ msg('Rien à annuler.', true); return; }
-    removeEvent(all[all.length-1].id, true);
-    msg('Dernier point annulé.');
-    push('Annulation du dernier point');
+    LOG.push({ u: uid(), k:'del', d: all[all.length-1].id });
+    save(); render(); msg('Dernier point annulé.'); flush(true);
   });
-  q('#connect').addEventListener('click', connect);
-  q('#disconnect').addEventListener('click', function(){
-    setToken(''); refreshGhUi(); msg('Déconnecté. Les données restent dans ce navigateur.');
-  });
+  q('#refresh').addEventListener('click', function(){ setSync('actualisation…', 'wait'); pull(); });
   q('#csv').addEventListener('click', function(){ download('courbes.csv', toCsv(), 'text/csv;charset=utf-8'); });
   q('#json').addEventListener('click', function(){
-    download('courbes-sauvegarde.json',
-      JSON.stringify({ version:2, exported:new Date().toISOString(), names:state.names, events:state.events }, null, 1),
-      'application/json');
+    var snap = snapshot();
+    download('courbes-sauvegarde.json', JSON.stringify({
+      version: 3, exported: new Date().toISOString(),
+      names: snap.names,
+      events: snap.events.map(function(e){ return { c: e.g, t: e.t.toISOString() }; })
+    }, null, 1), 'application/json');
   });
   q('#imp').addEventListener('click', function(){ q('#file').click(); });
   q('#file').addEventListener('change', function(ev){
@@ -646,40 +566,48 @@
         var p = JSON.parse(String(r.result));
         var incoming = (p && Array.isArray(p.events)) ? p.events : (Array.isArray(p) ? p : null);
         if(!incoming) throw new Error('format');
-        var added = mergeEvents(incoming);
-        var named = mergeNames(p && p.names);
+        var n = 0;
+        incoming.forEach(function(e){
+          var d = new Date(e && e.t), g = Math.round(Number(e && (e.c != null ? e.c : (e.g != null ? e.g : e.n))));
+          if(isNaN(d) || !isFinite(g)) return;
+          if(g < 1 || g > NG) g = 1;
+          LOG.push({ u: uid(), k:'add', c: g, t: d.toISOString() }); n++;
+        });
+        if(p && p.names){
+          for(var k = 1; k <= NG; k++){
+            var o = p.names[k], v = o ? (typeof o === 'string' ? o : o.v) : '';
+            if(v) LOG.push({ u: uid(), k:'name', c: k, n: String(v) });
+          }
+        }
         save(); render(); syncNameInputs();
-        msg(added + ' entrée(s) importée(s).');
-        if(added || named) push('Import de ' + added + ' entrée(s)');
+        msg(n + ' entrée(s) importée(s).');
+        flush(true);
       }catch(err){ msg('Fichier non reconnu.', true); }
     };
     r.readAsText(f);
     ev.target.value = '';
   });
   q('#clr').addEventListener('click', function(){
-    if(!state.events.length){ msg('Déjà vide.'); return; }
-    if(confirm('Effacer les ' + state.events.length + ' points ? Les noms des courbes sont gardés.')){
-      state.events = []; save(); render(); msg('Tous les points sont effacés.'); push('Tout effacer');
+    var all = snapshot().events;
+    if(!all.length){ msg('Déjà vide.'); return; }
+    if(confirm('Effacer les ' + all.length + ' points ? Les noms des courbes sont gardés.')){
+      LOG.push({ u: uid(), k:'clear' });
+      save(); render(); msg('Tous les points sont effacés.'); flush(true);
     }
   });
 
-  /* ---------- démarrage ---------- */
+  document.addEventListener('visibilitychange', function(){
+    if(!document.hidden && Date.now() - lastPull > 30000) pull();
+  });
+
+  /* ---------------- démarrage ---------------- */
+  load();
   buildCards();
-  setMode(mode);
-  refreshGhUi();
-  if(token()){
-    pull().then(function(){ syncNameInputs(); setSync('synchronisé', 'ok'); })
-      .catch(function(){ setSync('hors ligne', ''); });
-  } else {
-    fetch('data.json?t=' + Date.now(), { cache:'no-store' })
-      .then(function(r){ return r.ok ? r.json() : null; })
-      .then(function(p){
-        if(!p) return;
-        var a = mergeEvents(p.events), b = mergeNames(p.names);
-        if(a || b){ save(); render(); syncNameInputs(); }
-      })
-      .catch(function(){});
-  }
+  render();
+  syncNameInputs();
+  setSync('connexion…', 'wait');
+  pull().then(function(){ if(pending().length) flush(true); });
+  setInterval(function(){ if(!document.hidden) pull(); }, 60000);
 })();
 </script>
 </body>
