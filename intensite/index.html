@@ -77,6 +77,16 @@
   .gname:focus{border-bottom-color:var(--gold)}
   .gname::placeholder{color:#5d6b80;font-weight:500}
   .gcount{color:var(--dim);font-size:12px;font-weight:700;flex:0 0 auto}
+  .daynav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 0 6px}
+  .daynav .dlabel{font-size:13px;font-weight:700;color:var(--dim);letter-spacing:.1px}
+  .daynav .dnav{background:#0b0e13;border:1px solid var(--line);color:var(--txt);border-radius:10px;
+    width:44px;height:34px;font-size:19px;font-weight:800;line-height:1;cursor:pointer;padding:0}
+  .daynav .dnav:active{background:#1b222d}
+  .daynav .dnav:disabled{opacity:.25}
+  .zoomrow{display:flex;gap:8px;margin:8px 0 0}
+  .zoomrow .zchip{flex:1 1 0;background:#0b0e13;border:1px solid var(--line);color:var(--dim);
+    border-radius:10px;padding:9px 4px;font:700 12px/1 inherit;cursor:pointer}
+  .zoomrow .zchip.on{background:#1b222d;border-color:var(--gold);color:var(--txt)}
   .chart svg{display:block;width:100%;height:auto;overflow:visible}
   .empty{color:var(--dim);font-size:13px;text-align:center;padding:26px 8px}
   .note{color:var(--dim);font-size:11px;margin:6px 0 0}
@@ -158,7 +168,7 @@
 
 <section class="card" style="padding:10px 12px">
   <div class="seg">
-    <button id="vMoment" class="on" type="button">Moment</button>
+    <button id="vMoment" class="on" type="button">Heure</button>
     <button id="vJour" type="button">Jour</button>
     <button id="vMois" type="button">Mois</button>
   </div>
@@ -295,6 +305,8 @@ var CR = (function(){
   var solo = true;
   try{ var ss = localStorage.getItem(SOLO_KEY); if(ss === '0') solo = false; }catch(e){}
   var sel = null, selCurve = null;
+  var momentDay = null;            /* jour affiche en vue Heure ; null = aujourd'hui */
+  var momentZoom = 'auto';         /* 'auto' = cadrage sur l'activite ; 'day' = 0 h - 24 h */
   var posting = false, pulling = false, lastPull = 0, firstPull = true;
   var KEYS = null, MEDK = null, GK = null, MEDPUBKEY = null, SHEET = null;
 
@@ -542,34 +554,44 @@ var CR = (function(){
 
   /* ---------------- graphiques ---------------- */
   function dayStart(d){ return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
-  /* jours calendaires entierement ecoules sans aucune entree (aujourd'hui ne compte pas) */
-  function emptyDaysOf(list){
-    if(!list.length) return [];
-    var byDay = {};
-    list.forEach(function(p){ byDay[ymd(p.t)] = 1; });
-    var today = dayStart(new Date()).getTime();
-    var d = dayStart(list[0].t), out = [];
-    d.setDate(d.getDate() + 1);
-    while(d.getTime() < today){
-      if(!byDay[ymd(d)]) out.push(new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12, 0, 0));
-      d.setDate(d.getDate() + 1);
-    }
-    return out;
-  }
-  function seriesOf(pts, mode){
+  function seriesOf(pts, mode, day){
     var list = pts.slice().sort(function(a, b){ return a.t - b.t; });
     if(!list.length) return [];
     var out = [], i;
     if(mode === 'moment'){
-      list.forEach(function(p){
-        out.push({ t:p.t, v:p.v, n:1, real:true,
-          tip:num(p.v) + ' · ' + fmtDate(p.t) + ' ' + fmtTime(p.t) });
-      });
-      emptyDaysOf(list).forEach(function(d){
-        out.push({ t:d, v:0, n:0, real:false,
-          tip:'aucun point · ' + fmtDate(d) + ' — jour sans sport (0)' });
-      });
-      out.sort(function(a, b){ return a.t - b.t; });
+      /* une seule journee : chaque point a son heure exacte, la courbe revient a 0 entre deux */
+      var base = dayStart(day || new Date());
+      var dayEnd = base.getTime() + 86400000;
+      var isToday = ymd(base) === ymd(new Date());
+      var endT = isToday ? Math.min(Date.now(), dayEnd) : dayEnd;
+      var todays = list.filter(function(p){ return ymd(p.t) === ymd(base) && p.t.getTime() <= endT; })
+                       .sort(function(a, b){ return a.t - b.t; });
+      var out = [];
+      function push0(ms){
+        if(!out.length || ms > out[out.length - 1].t.getTime() + 1000){
+          var d0 = new Date(ms);
+          out.push({ t:d0, v:0, n:0, real:false, rest:true,
+            tip:'repos · ' + fmtDate(d0) + ' ' + fmtTime(d0) + ' — 0' });
+        }
+      }
+      push0(base.getTime());
+      if(!todays.length){
+        push0(endT);
+        return out;
+      }
+      var PAD = 5 * 60000;
+      for(i = 0; i < todays.length; i++){
+        var p0 = todays[i], tp = p0.t.getTime();
+        var prevB = (i === 0) ? base.getTime() : (todays[i-1].t.getTime() + tp) / 2;
+        var nextB = (i === todays.length - 1) ? endT : (tp + todays[i+1].t.getTime()) / 2;
+        var zb = Math.max(tp - PAD, prevB);
+        if(zb > base.getTime() && zb < tp) push0(zb);
+        out.push({ t:new Date(tp), v:p0.v, n:1, real:true,
+          tip:num(p0.v) + ' · ' + fmtDate(p0.t) + ' ' + fmtTime(p0.t) });
+        var za = Math.min(tp + PAD, nextB);
+        if(za > tp && za < endT) push0(za);
+      }
+      push0(endT);
       return out;
     }
     /* jour / mois : chaque jour entier sans entree vaut 0 */
@@ -632,7 +654,7 @@ var CR = (function(){
     }
     return d;
   }
-  function chartSvg(pts, color, mode, tall){
+  function chartSvg(pts, color, mode, tall, day){
     var W = 340, H = tall ? 246 : 200;
     var PL = 34, PR = 14, PT = 15, PB = tall ? 33 : 31;
     var iw = W - PL - PR, ih = H - PT - PB;
@@ -652,7 +674,7 @@ var CR = (function(){
     s += '<line x1="' + PL + '" x2="' + PL + '" y1="' + (PT-3) + '" y2="' + (PT+ih) + '" stroke="#54637b" stroke-width="1.5"/>';
     s += '<line x1="' + PL + '" x2="' + (PL+iw) + '" y1="' + (PT+ih) + '" y2="' + (PT+ih) + '" stroke="#54637b" stroke-width="1.5"/>';
 
-    var S = seriesOf(pts, mode), n = S.length, i;
+    var S = seriesOf(pts, mode, day), n = S.length, i;
     function xticks(list){
       var o = '';
       list.forEach(function(t){
@@ -675,62 +697,73 @@ var CR = (function(){
       return s + '</svg>';
     }
 
-    var xs = new Array(n), ys = new Array(n), bands = [], skipDot = {}, k, j;
+    var xs = new Array(n), ys = new Array(n), skipDot = {}, k, j;
 
+    var w0 = 0, w1 = 1;
     if(mode === 'moment'){
-      /* blocs : points reels et series de jours sans sport (valeur 0) */
-      var blocks = [];
-      k = 0;
-      while(k < n){
-        if(!S[k].real){ var a0 = k; while(k < n && !S[k].real) k++; blocks.push({ z:true, a:a0, b:k-1 }); }
-        else { blocks.push({ z:false, i:k }); k++; }
-      }
-      var zN = blocks.filter(function(b){ return b.z; }).length;
-      var bandW = zN ? Math.max(30, Math.min(84, iw * 0.20)) : 0;
-      if(zN && zN * bandW > iw * 0.62){ bandW = Math.max(18, (iw * 0.62) / zN); }
-      var freeW = Math.max(10, iw - zN * bandW);
-      var totalFree = 0;
-      for(k = 0; k < blocks.length - 1; k++){
-        if(!blocks[k].z && !blocks[k+1].z) totalFree += (S[blocks[k+1].i].t - S[blocks[k].i].t);
-      }
-      var pos = new Array(blocks.length);
-      pos[0] = PL;
-      for(k = 0; k < blocks.length - 1; k++){
-        var step;
-        if(blocks[k+1].z) step = 0;          /* la bande commence au point reel precedent */
-        else if(blocks[k].z) step = bandW;   /* le point reel suivant vient apres la bande */
-        else step = (totalFree > 0) ? freeW * (S[blocks[k+1].i].t - S[blocks[k].i].t) / totalFree : freeW;
-        pos[k+1] = pos[k] + step;
-      }
-      if(blocks.length === 1 && !blocks[0].z) pos[0] = PL + iw/2;
-      blocks.forEach(function(b, bi){
-        if(!b.z){ xs[b.i] = pos[bi]; return; }
-        var x0 = pos[bi], x1 = x0 + bandW, pad = Math.min(9, bandW * 0.22), cnt = b.b - b.a + 1;
-        for(j = b.a; j <= b.b; j++){
-          xs[j] = (cnt === 1) ? (x0 + x1) / 2 : x0 + pad + (bandW - 2*pad) * (j - b.a) / (cnt - 1);
+      /* axe du temps : chaque point a son heure exacte */
+      var bms = dayStart(day || new Date()).getTime();
+      var dEnd = bms + 86400000;
+      var isTod = ymd(new Date(bms)) === ymd(new Date());
+      var nowMs = Math.min(Date.now(), dEnd);
+      w0 = bms; w1 = isTod ? nowMs : dEnd;
+      if(momentZoom !== 'day'){
+        var rr = S.filter(function(o){ return o.real; });
+        if(rr.length){
+          var fT = rr[0].t.getTime(), lT = rr[rr.length-1].t.getTime();
+          var zp = 8 * 60000, minS = 20 * 60000;
+          var a0 = fT - zp, a1 = lT + zp;
+          if(a1 - a0 < minS){ var cm = (a0 + a1) / 2; a0 = cm - minS/2; a1 = cm + minS/2; }
+          w0 = Math.max(bms, a0);
+          w1 = Math.min(isTod ? Math.max(nowMs, lT) : dEnd, a1);
         }
-        bands.push({ a:b.a, b:b.b, x0:x0, x1:x1 });
-        if(cnt > 4){ for(j = b.a + 1; j < b.b; j++) skipDot[j] = 1; }   /* trop de jours : on garde les deux bouts */
-      });
+      }
+      if(w1 - w0 < 10 * 60000) w1 = w0 + 10 * 60000;
+      for(i = 0; i < n; i++) xs[i] = PL + iw * ((S[i].t.getTime() - w0) / (w1 - w0));
     } else {
       var slot = iw / n;
       for(i = 0; i < n; i++) xs[i] = PL + slot/2 + i*slot;
     }
+    /* series de 0 : si c'est long, on ne garde que les deux bouts */
+    var runS = -1;
+    for(i = 0; i <= n; i++){
+      var isZ = (i < n) && !S[i].real;
+      if(isZ){ if(runS < 0) runS = i; }
+      else if(runS >= 0){
+        if(i - runS > 4){ for(j = runS + 1; j < i - 1; j++) skipDot[j] = 1; }
+        runS = -1;
+      }
+    }
     X = function(k2){ return xs[k2]; };
     for(i = 0; i < n; i++) ys[i] = Y(S[i].v);
 
+    /* points hors de la fenetre ramenes au bord, sans doublons */
+    var kxs = [], kys = [], kidx = [];
+    if(mode === 'moment'){
+      for(i = 0; i < n; i++){
+        var xv = Math.max(PL, Math.min(PL + iw, xs[i]));
+        if(kidx.length && Math.abs(xv - kxs[kidx.length-1]) < 0.6 &&
+           Math.abs(S[i].v - kys[kidx.length-1]) < 0.000001) continue;
+        kxs.push(xv); kys.push(ys[i]); kidx.push(i);
+      }
+    } else {
+      for(i = 0; i < n; i++){ kxs.push(xs[i]); kys.push(ys[i]); kidx.push(i); }
+    }
+
     /* etiquettes de l'axe du temps */
     if(mode === 'moment'){
-      var spanAll = S[n-1].t.getTime() - S[0].t.getTime();
-      var lab = (ymd(S[0].t) !== ymd(S[n-1].t)) ? fmtShort : fmtTime;   /* dates des que ca change de jour */
-      ticks.push({ x: xs[0], label: lab(S[0].t), a: 'start' });
-      if(n > 1) ticks.push({ x: xs[n-1], label: lab(S[n-1].t), a: 'end' });
-      bands.forEach(function(b){
-        var t0b = S[b.a].t, t1b = S[b.b].t;
-        var txt = (b.a === b.b) ? fmtShort(t0b) : (fmtShort(t0b) + '–' + fmtShort(t1b));
-        var mid = (b.x0 + b.x1) / 2;
-        ticks.push({ x: mid, label: txt, a: 'middle', dim: true, size: 9 });
-      });
+      var spanT = w1 - w0;
+      var stepM = spanT >= 20*3600000 ? 180 : spanT >= 10*3600000 ? 120 : spanT >= 5*3600000 ? 60
+                : spanT >= 2*3600000 ? 30 : spanT >= 3600000 ? 15 : 5;
+      var stepT = stepM * 60000;
+      var tk0 = Math.ceil(w0 / stepT) * stepT;
+      for(var tt = tk0; tt <= w1 + 1; tt += stepT){
+        var dk = new Date(tt);
+        var mi = dk.getMinutes();
+        var lab = dk.getHours() + 'h' + (mi ? (mi < 10 ? '0' : '') + mi : '');
+        ticks.push({ x: PL + iw * ((tt - w0) / spanT), label: lab,
+          a: (tt - w0 < spanT * 0.02) ? 'start' : ((w1 - tt < spanT * 0.02) ? 'end' : 'middle'), size: 10 });
+      }
     } else {
       var seenIx = {};
       [0, Math.round((n-1)/3), Math.round(2*(n-1)/3), n-1].forEach(function(k4){
@@ -752,18 +785,24 @@ var CR = (function(){
     })();
     s += xticks(ticks);
 
-    /* la courbe : lisse, elle descend a 0 sur les jours sans sport et remonte */
-    if(n > 1) s += '<path d="' + monoRun(xs, ys, 0, n-1) + '" fill="none" stroke="' + color + '" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>';
+    /* la courbe : lisse, elle revient a 0 entre deux seances et sur les jours sans sport */
+    if(kidx.length > 1) s += '<path d="' + monoRun(kxs, kys, 0, kidx.length-1) + '" fill="none" stroke="' + color + '" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>';
 
     /* points */
-    for(i = 0; i < n; i++){
+    var lastLab = -999;
+    for(var q5 = 0; q5 < kidx.length; q5++){
+      i = kidx[q5];
+      var px5 = kxs[q5], py5 = kys[q5];
       if(S[i].real){
-        s += '<circle cx="' + xs[i].toFixed(1) + '" cy="' + ys[i].toFixed(1) + '" r="3.8" fill="' + color + '" stroke="#0e1116" stroke-width="1.4"><title>' + esc(S[i].tip) + '</title></circle>';
-        var above = ys[i] - 8 > PT + 6;
+        s += '<circle cx="' + px5.toFixed(1) + '" cy="' + py5.toFixed(1) + '" r="3.8" fill="' + color + '" stroke="#0e1116" stroke-width="1.4"><title>' + esc(S[i].tip) + '</title></circle>';
+        var above = py5 - 8 > PT + 6;
         var vl = Math.round(S[i].v * 10) / 10;
-        s += '<text x="' + xs[i].toFixed(1) + '" y="' + (above ? (ys[i]-8).toFixed(1) : (ys[i]+14).toFixed(1)) + '" fill="#b9c6d8" font-size="10" font-weight="700" text-anchor="middle">' + esc(vl % 1 === 0 ? String(vl) : num(vl.toFixed(1))) + '</text>';
+        if(px5 - lastLab >= 15){
+          s += '<text x="' + px5.toFixed(1) + '" y="' + (above ? (py5-8).toFixed(1) : (py5+14).toFixed(1)) + '" fill="#b9c6d8" font-size="10" font-weight="700" text-anchor="middle">' + esc(vl % 1 === 0 ? String(vl) : num(vl.toFixed(1))) + '</text>';
+          lastLab = px5;
+        }
       } else if(!skipDot[i]) {
-        s += '<circle cx="' + xs[i].toFixed(1) + '" cy="' + ys[i].toFixed(1) + '" r="2.9" fill="#0e1116" stroke="' + color + '" stroke-width="1.5" stroke-opacity="0.85"><title>' + esc(S[i].tip) + '</title></circle>';
+        s += '<circle cx="' + px5.toFixed(1) + '" cy="' + py5.toFixed(1) + '" r="2.9" fill="#0e1116" stroke="' + color + '" stroke-width="1.5" stroke-opacity="0.85"><title>' + esc(S[i].tip) + '</title></circle>';
       }
     }
     return s + '</svg>';
@@ -774,6 +813,14 @@ var CR = (function(){
     var s = '';
     for(var v = VMIN; v <= VMAX; v++) s += '<button type="button" class="key" data-v="' + v + '">' + v + '</button>';
     return s;
+  }
+  function momentBase(){ return momentDay ? new Date(momentDay.getTime()) : dayStart(new Date()); }
+  function shiftDay(delta){
+    var b = momentBase();
+    b.setDate(b.getDate() + delta);
+    var today = dayStart(new Date());
+    momentDay = (b.getTime() >= today.getTime()) ? null : b;
+    render();
   }
   function render(){
     if(!MEDK) return;
@@ -826,12 +873,34 @@ var CR = (function(){
           '<span class="gcount">' + pts.length + (pts.length > 1 ? ' pts' : ' pt') + '</span>' +
           (c.guest ? '' : '<button class="del" type="button" aria-label="Supprimer la courbe">\u00D7</button>') +
         '</div>' +
+        (view === 'moment'
+          ? '<div class="daynav">' +
+              '<button class="dnav dprev" type="button" aria-label="Jour precedent">\u2039</button>' +
+              '<span class="dlabel">' + (ymd(momentBase()) === ymd(new Date()) ? "Aujourd'hui · " + fmtShort(new Date()) : fmtDate(momentBase())) + '</span>' +
+              '<button class="dnav dnext" type="button" aria-label="Jour suivant"' + (ymd(momentBase()) === ymd(new Date()) ? ' disabled' : '') + '>\u203A</button>' +
+            '</div>'
+          : '') +
         '<div class="chart"></div>' +
+        (view === 'moment'
+          ? '<div class="zoomrow">' +
+              '<button class="zchip' + (momentZoom === 'auto' ? ' on' : '') + '" type="button" data-z="auto">Zoom activit\u00E9</button>' +
+              '<button class="zchip' + (momentZoom === 'day' ? ' on' : '') + '" type="button" data-z="day">Journ\u00E9e 0-24 h</button>' +
+            '</div>'
+          : '') +
         (c.guest
           ? '<p class="last">' + (pts.length ? ('Dernier : ' + num(last.v) + ' · ' + fmtDate(last.t) + ' ' + fmtTime(last.t)) : 'Se remplit avec ton lien invité.') + '</p>'
           : '<div class="pad">' + padHtml() + '</div><p class="last">' + (pts.length ? ('Dernier : ' + num(last.v) + ' · ' + fmtDate(last.t) + ' ' + fmtTime(last.t)) : 'Touche un chiffre pour ajouter un point.') + '</p>');
-      q('.chart', card).innerHTML = chartSvg(pts, color, view, soloOn && c.guest);
+      q('.chart', card).innerHTML = chartSvg(pts, color, view, soloOn && c.guest, momentBase());
 
+      var dp = q('.dprev', card), dn = q('.dnext', card);
+      if(dp) dp.addEventListener('click', function(){ shiftDay(-1); });
+      if(dn) dn.addEventListener('click', function(){ shiftDay(1); });
+      Array.prototype.forEach.call(card.querySelectorAll('.zchip'), function(zb){
+        zb.addEventListener('click', function(){
+          var z = this.getAttribute('data-z');
+          if(z !== momentZoom){ momentZoom = z; render(); }
+        });
+      });
       var inp = q('.gname', card);
       inp.addEventListener('change', function(){ renameCurve(c.id, this.value); });
       inp.addEventListener('keydown', function(ev){ if(ev.key === 'Enter'){ ev.preventDefault(); this.blur(); } });
