@@ -1,0 +1,584 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0e1116">
+<title>Ma courbe d'événements</title>
+<style>
+  :root{
+    --bg:#0e1116; --card:#161b23; --line:#242b36; --txt:#e9eef6; --dim:#8f9cb1;
+    --gold:#e8b64c; --teal:#4fd1c5; --red:#f87171;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--bg);color:var(--txt)}
+  body{font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+       padding:16px 12px 44px;max-width:620px;margin:0 auto}
+  h1{font-size:21px;margin:0 0 3px;letter-spacing:-.2px}
+  .sub{color:var(--dim);font-size:13px;margin:0 0 14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+  .lbl{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--dim);margin-bottom:7px}
+  #num{width:100%;padding:15px 12px;border-radius:13px;border:1px solid var(--line);background:#0b0e13;
+       color:var(--txt);font-size:26px;font-weight:700;text-align:center;outline:none}
+  #num:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(232,182,76,.16)}
+  .btn{display:block;width:100%;padding:16px;border-radius:13px;border:0;background:var(--gold);color:#1a1200;
+       font-weight:800;font-size:17px;margin-top:11px;cursor:pointer}
+  .btn:active{transform:scale(.99)}
+  .more{margin-top:10px}
+  .more summary{color:var(--dim);font-size:13px;cursor:pointer;list-style:none}
+  .more summary::-webkit-details-marker{display:none}
+  .more summary:before{content:"\25B8  ";color:var(--gold)}
+  .more[open] summary:before{content:"\25BE  "}
+  #when{width:100%;margin-top:8px;padding:11px;border-radius:11px;border:1px solid var(--line);
+        background:#0b0e13;color:var(--txt);font:inherit}
+  .msg{min-height:18px;margin:9px 0 0;font-size:13px;color:var(--teal)}
+  .msg.err{color:var(--red)}
+  .stats{display:flex;gap:8px;margin-bottom:12px}
+  .stat{flex:1;background:var(--card);border:1px solid var(--line);border-radius:13px;padding:10px 8px;text-align:center}
+  .stat b{display:block;font-size:19px;line-height:1.1}
+  .stat small{color:var(--dim);font-size:11px}
+  .head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+  h2{font-size:15px;margin:0;font-weight:700}
+  .seg{display:flex;background:#0b0e13;border:1px solid var(--line);border-radius:11px;padding:3px;gap:2px}
+  .seg button{border:0;background:transparent;color:var(--dim);font-size:12px;font-weight:600;padding:7px 10px;
+              border-radius:8px;cursor:pointer}
+  .seg button.on{background:var(--gold);color:#1a1200}
+  .chart svg{display:block;width:100%;height:auto;overflow:visible}
+  .empty{color:var(--dim);font-size:13px;text-align:center;padding:30px 8px}
+  .note{color:var(--dim);font-size:12px;margin:8px 0 0}
+  .list{list-style:none;margin:0;padding:0}
+  .list li{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+  .list li:last-child{border-bottom:0}
+  .list .n{min-width:56px;font-weight:800;color:var(--gold);font-variant-numeric:tabular-nums}
+  .list .t{flex:1;color:var(--dim);font-size:13px}
+  .list button{border:0;background:transparent;color:var(--dim);font-size:17px;padding:4px 6px;cursor:pointer}
+  .link{border:0;background:transparent;color:var(--gold);font-size:12px;font-weight:600;cursor:pointer;padding:4px}
+  .tools{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .ghost{border:1px solid var(--line);background:#0b0e13;color:var(--txt);border-radius:11px;padding:11px;
+         font-size:13px;font-weight:600;cursor:pointer;width:100%}
+  .ghost.danger{color:var(--red)}
+  .pill{font-size:11px;font-weight:700;padding:4px 9px;border-radius:20px;background:#0b0e13;border:1px solid var(--line);color:var(--dim)}
+  .pill.ok{color:#0d1a12;background:var(--teal);border-color:var(--teal)}
+  .pill.wait{color:#1a1200;background:var(--gold);border-color:var(--gold)}
+  .pill.err{color:#2a0b0b;background:var(--red);border-color:var(--red)}
+  .steps{margin:8px 0 10px;padding-left:18px;color:var(--dim);font-size:13px}
+  .steps li{margin:5px 0}
+  .steps a{color:var(--gold)}
+  #tok{width:100%;padding:12px;border-radius:11px;border:1px solid var(--line);background:#0b0e13;
+       color:var(--txt);font:inherit;font-size:14px}
+  #tok:focus{border-color:var(--gold);outline:none}
+  footer{color:var(--dim);font-size:11px;text-align:center;margin-top:18px}
+</style>
+</head>
+<body>
+<h1>Ma courbe d'événements</h1>
+<p class="sub">Tu tapes juste le numéro : la courbe se trace après chaque ajout.</p>
+
+<section class="card">
+  <label class="lbl" for="num">Numéro de l'événement</label>
+  <input id="num" type="text" inputmode="decimal" autocomplete="off" placeholder="ex. 12">
+  <details class="more">
+    <summary>Autre date / heure</summary>
+    <input id="when" type="datetime-local">
+  </details>
+  <button id="add" class="btn">Ajouter l'événement</button>
+  <p id="msg" class="msg" aria-live="polite"></p>
+</section>
+
+<section class="stats">
+  <div class="stat"><b id="sTotal">0</b><small>points</small></div>
+  <div class="stat"><b id="sLast">&mdash;</b><small>dernier</small></div>
+  <div class="stat"><b id="sToday">0</b><small>aujourd'hui</small></div>
+</section>
+
+<section class="card">
+  <div class="head">
+    <h2>La courbe</h2>
+    <div class="seg">
+      <button id="mTime" class="on">Par date</button>
+      <button id="mHour">Par heure du jour</button>
+    </div>
+  </div>
+  <div id="chart" class="chart"></div>
+  <p class="note" id="chartNote"></p>
+</section>
+
+<section class="card">
+  <div class="head"><h2>Les entrées</h2><button id="undo" class="link">Annuler la dernière</button></div>
+  <ul id="list" class="list"></ul>
+</section>
+
+<section class="card">
+  <div class="head"><h2>GitHub</h2><span id="syncState" class="pill">hors ligne</span></div>
+  <div id="ghOff">
+    <p class="note" style="margin-top:0">Pour garder chaque ajout sur GitHub (et le retrouver depuis un autre appareil), connecte ton compte une seule fois :</p>
+    <ol class="steps">
+      <li><a id="tokLink" href="https://github.com/settings/tokens/new?scopes=public_repo&amp;description=courbe-evenements" target="_blank" rel="noopener">Ouvre la page des jetons GitHub</a> (le droit <b>public_repo</b> est déjà coché).</li>
+      <li>En bas : <b>Generate token</b>, puis copie le jeton affiché (<code>ghp_...</code>).</li>
+      <li>Colle-le ici et appuie sur <b>Connecter</b>.</li>
+    </ol>
+    <input id="tok" type="password" placeholder="ghp_..." autocomplete="off" spellcheck="false">
+    <button id="connect" class="btn">Connecter</button>
+    <p class="note">Le jeton reste dans ce navigateur, il n'est écrit nulle part dans la page publique.</p>
+  </div>
+  <div id="ghOn" hidden>
+    <p class="note" style="margin-top:0">Chaque ajout est enregistré dans le dépôt <b id="repoName">suivi-evenements</b>.</p>
+    <button id="disconnect" class="ghost">Déconnecter cet appareil</button>
+  </div>
+</section>
+
+<section class="card">
+  <div class="tools">
+    <button id="csv" class="ghost">Exporter en CSV</button>
+    <button id="json" class="ghost">Sauvegarde JSON</button>
+    <button id="imp" class="ghost">Importer</button>
+    <button id="clr" class="ghost danger">Tout effacer</button>
+  </div>
+  <input id="file" type="file" accept="application/json,.json" hidden>
+</section>
+
+<footer>Les données restent aussi dans ce navigateur, en secours.</footer>
+
+<script>
+(function(){
+  'use strict';
+  var KEY = 'courbe-evenements-v1';
+  var TOKEN_KEY = 'courbe-gh-token';
+  var GH = { owner:'mlh875872-oss', repo:'suivi-evenements', path:'data.json', branch:'main' };
+  var $ = function(s){ return document.querySelector(s); };
+  var state = load();
+  var mode = 'time';
+  var sha = null;
+
+  /* ---------- stockage local ---------- */
+  function load(){
+    try{
+      var raw = localStorage.getItem(KEY);
+      if(raw){
+        var p = JSON.parse(raw);
+        if(p && Array.isArray(p.events)){
+          p.events = p.events.filter(function(e){
+            return e && typeof e.n === 'number' && isFinite(e.n) && !isNaN(new Date(e.t));
+          });
+          p.events.forEach(function(e){ if(!e.id) e.id = uid(); });
+          return p;
+        }
+      }
+    }catch(err){}
+    return { events: [] };
+  }
+  function save(){ try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(err){} }
+  function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+  function pad(n){ return (n < 10 ? '0' : '') + n; }
+  function ymd(d){ return d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate()); }
+  function fmtDate(d){ return pad(d.getDate()) + '/' + pad(d.getMonth()+1) + '/' + d.getFullYear(); }
+  function fmtShort(d){ return pad(d.getDate()) + '/' + pad(d.getMonth()+1); }
+  function fmtTime(d){ return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+  function fmtTimeS(d){ return fmtTime(d) + ':' + pad(d.getSeconds()); }
+  function fmtNum(v){
+    if(Math.abs(v) >= 1000) return v.toLocaleString('fr-FR');
+    return (Math.round(v*100)/100).toLocaleString('fr-FR');
+  }
+  function sorted(){
+    return state.events.map(function(e){ return { id:e.id, n:e.n, t:new Date(e.t) }; })
+      .sort(function(a,b){ return a.t - b.t; });
+  }
+  function msg(text, isErr){
+    var el = $('#msg');
+    el.textContent = text || '';
+    el.className = 'msg' + (isErr ? ' err' : '');
+  }
+
+  /* ---------- GitHub ---------- */
+  function token(){ try{ return localStorage.getItem(TOKEN_KEY) || ''; }catch(e){ return ''; } }
+  function setToken(t){
+    try{ if(t) localStorage.setItem(TOKEN_KEY, t); else localStorage.removeItem(TOKEN_KEY); }catch(e){}
+  }
+  function ghHeaders(){
+    return {
+      'Authorization': 'Bearer ' + token(),
+      'Accept': 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+      'Content-Type': 'application/json'
+    };
+  }
+  function b64decode(b64){
+    var bin = atob(String(b64).replace(/\s/g,''));
+    var bytes = new Uint8Array(bin.length);
+    for(var i=0;i<bin.length;i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder('utf-8').decode(bytes);
+  }
+  function b64encode(str){
+    var bytes = new TextEncoder().encode(str), bin = '';
+    for(var i=0;i<bytes.length;i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin);
+  }
+  function mergeEvents(list){
+    var seen = {};
+    state.events.forEach(function(e){ seen[e.id] = 1; });
+    var added = 0;
+    (list || []).forEach(function(e){
+      if(!e || typeof e.n !== 'number' || isNaN(new Date(e.t))) return;
+      var id = e.id || (String(e.n) + '|' + e.t);
+      if(seen[id]) return;
+      seen[id] = 1;
+      state.events.push({ id:id, n:e.n, t:new Date(e.t).toISOString() });
+      added++;
+    });
+    return added;
+  }
+  function setSync(text, cls){
+    var el = $('#syncState');
+    el.textContent = text;
+    el.className = 'pill' + (cls ? ' ' + cls : '');
+  }
+  function pull(){
+    return fetch('https://api.github.com/repos/' + GH.owner + '/' + GH.repo + '/contents/' + GH.path + '?ref=' + GH.branch,
+      { headers: ghHeaders(), cache: 'no-store' })
+      .then(function(r){
+        if(r.status === 404){ sha = null; return null; }
+        if(!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      })
+      .then(function(j){
+        if(!j) return 0;
+        sha = j.sha;
+        var p = JSON.parse(b64decode(j.content));
+        var added = mergeEvents(p.events);
+        save(); render();
+        return added;
+      });
+  }
+  function doPush(message, isRetry){
+    var body = JSON.stringify({
+      version: 1,
+      updated: new Date().toISOString(),
+      events: sorted().map(function(e){ return { id:e.id, n:e.n, t:e.t.toISOString() }; })
+    });
+    var payload = { message: message, content: b64encode(body), branch: GH.branch };
+    if(sha) payload.sha = sha;
+    return fetch('https://api.github.com/repos/' + GH.owner + '/' + GH.repo + '/contents/' + GH.path, {
+      method: 'PUT', headers: ghHeaders(), body: JSON.stringify(payload)
+    }).then(function(r){
+      if((r.status === 409 || r.status === 422) && !isRetry){
+        return pull().then(function(){ return doPush(message, true); });
+      }
+      if(!r.ok){
+        return r.text().then(function(t){ throw new Error('HTTP ' + r.status + (r.status === 401 ? ' — jeton refusé' : '')); });
+      }
+      return r.json().then(function(j){
+        if(j && j.content && j.content.sha) sha = j.content.sha;
+        return true;
+      });
+    });
+  }
+  var pushing = false, again = false;
+  function push(message){
+    if(!token()) return;
+    if(pushing){ again = true; return; }
+    pushing = true;
+    setSync('sauvegarde…', 'wait');
+    doPush(message).then(function(){
+      setSync('sauvegardé ' + fmtTime(new Date()), 'ok');
+    }).catch(function(err){
+      setSync('échec ' + (err && err.message ? err.message : ''), 'err');
+    }).then(function(){
+      pushing = false;
+      if(again){ again = false; push('Sauvegarde'); }
+    });
+  }
+  function refreshGhUi(){
+    var on = !!token();
+    $('#ghOn').hidden = !on;
+    $('#ghOff').hidden = on;
+    if(on && $('#syncState').className.indexOf('ok') === -1 && !pushing) setSync('connecté', 'ok');
+    if(!on) setSync('hors ligne', '');
+  }
+  function connect(){
+    var t = ($('#tok').value || '').trim();
+    if(!t){ msg('Colle le jeton GitHub.', true); return; }
+    setToken(t);
+    $('#tok').value = '';
+    setSync('vérification…', 'wait');
+    fetch('https://api.github.com/repos/' + GH.owner + '/' + GH.repo, { headers: ghHeaders(), cache:'no-store' })
+      .then(function(r){
+        if(r.status === 401){ setToken(''); throw new Error('jeton refusé'); }
+        if(!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      })
+      .then(function(){
+        refreshGhUi();
+        msg('GitHub connecté. Les prochains ajouts partent sur le dépôt.');
+        return pull().then(function(){
+          if(state.events.length) return push('Connexion de la page');
+        });
+      })
+      .catch(function(err){
+        refreshGhUi();
+        msg('Connexion impossible : ' + (err && err.message ? err.message : 'erreur') + '.', true);
+        setSync('hors ligne', '');
+      });
+  }
+
+  /* ---------- ajout / suppression ---------- */
+  function add(){
+    var raw = ($('#num').value || '').trim().replace(',', '.');
+    if(raw === ''){ msg('Saisis un numéro.', true); return; }
+    var n = Number(raw);
+    if(!isFinite(n)){ msg("Ce numéro n'est pas valide.", true); return; }
+    var t = new Date();
+    var w = $('#when').value;
+    if(w){ var d = new Date(w); if(!isNaN(d)) t = d; }
+    state.events.push({ id: uid(), n: n, t: t.toISOString() });
+    save(); render();
+    $('#num').value = '';
+    $('#when').value = '';
+    msg('Ajouté : n° ' + fmtNum(n) + ' — ' + fmtDate(t) + ' à ' + fmtTime(t));
+    $('#num').focus();
+    push('Ajout n° ' + n + ' — ' + fmtDate(t) + ' ' + fmtTime(t));
+  }
+  function remove(id, silent){
+    state.events = state.events.filter(function(e){ return e.id !== id; });
+    save(); render();
+    if(!silent){ msg('Entrée supprimée.'); push('Suppression'); }
+  }
+
+  /* ---------- stats / liste ---------- */
+  function renderStats(){
+    var evs = sorted();
+    $('#sTotal').textContent = evs.length;
+    $('#sLast').textContent = evs.length ? fmtNum(evs[evs.length-1].n) : '—';
+    var today = ymd(new Date()), c = 0;
+    evs.forEach(function(e){ if(ymd(e.t) === today) c++; });
+    $('#sToday').textContent = c;
+  }
+  function renderList(){
+    var evs = sorted().reverse();
+    var ul = $('#list');
+    ul.innerHTML = '';
+    if(!evs.length){
+      ul.innerHTML = '<li style="color:var(--dim);font-size:13px">Aucune entrée pour l\'instant.</li>';
+      return;
+    }
+    evs.slice(0, 12).forEach(function(e){
+      var li = document.createElement('li');
+      var n = document.createElement('span'); n.className = 'n'; n.textContent = fmtNum(e.n);
+      var t = document.createElement('span'); t.className = 't';
+      t.textContent = fmtDate(e.t) + ' · ' + fmtTime(e.t);
+      var b = document.createElement('button');
+      b.type = 'button'; b.setAttribute('aria-label', 'Supprimer'); b.textContent = '\u00D7';
+      b.addEventListener('click', function(){ remove(e.id); });
+      li.appendChild(n); li.appendChild(t); li.appendChild(b);
+      ul.appendChild(li);
+    });
+    if(evs.length > 12){
+      var li = document.createElement('li');
+      li.style.color = 'var(--dim)'; li.style.fontSize = '12px';
+      li.textContent = '+ ' + (evs.length - 12) + ' entrées plus anciennes';
+      ul.appendChild(li);
+    }
+  }
+
+  /* ---------- courbe ---------- */
+  var W = 360, H = 230, PL = 44, PR = 16, PT = 16, PB = 40;
+
+  function niceScale(lo, hi, count){
+    var span = hi - lo;
+    if(!(span > 0)) span = Math.abs(hi) || 1;
+    var step0 = span / count;
+    var mag = Math.pow(10, Math.floor(Math.log10(step0)));
+    var norm = step0 / mag;
+    var step = (norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 2.5 ? 2.5 : norm <= 5 ? 5 : 10) * mag;
+    var start = Math.floor(lo / step) * step;
+    var end = Math.ceil(hi / step) * step;
+    var ticks = [];
+    for(var v = start; v <= end + step * 1e-6; v += step) ticks.push(Math.round(v * 1e6) / 1e6);
+    return { ticks: ticks, lo: start, hi: end };
+  }
+
+  function chart(points, opts){
+    var iw = W - PL - PR, ih = H - PT - PB;
+    var vals = points.map(function(p){ return p.y; });
+    var lo0 = Math.min.apply(null, vals), hi0 = Math.max.apply(null, vals);
+    if(lo0 === hi0){ lo0 -= 1; hi0 += 1; }
+    var pad = (hi0 - lo0) * 0.08;
+    var sc = niceScale(lo0 - pad, hi0 + pad, 4);
+    var lo = sc.lo, hi = sc.hi;
+    function Y(v){ return PT + ih - (v - lo) / (hi - lo) * ih; }
+    function X(p, i){ return PL + (points.length === 1 ? iw/2 : iw * p.x); }
+    var s = '';
+    sc.ticks.forEach(function(v){
+      var y = Y(v);
+      s += '<line x1="' + PL + '" x2="' + (PL+iw) + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) +
+           '" stroke="#242b36" stroke-width="1"/>';
+      s += '<text x="' + (PL-8) + '" y="' + (y+4).toFixed(1) + '" fill="#8f9cb1" font-size="11" text-anchor="end">' +
+           fmtNum(v) + '</text>';
+    });
+    var d = '';
+    points.forEach(function(p, i){
+      d += (i ? ' L' : 'M') + X(p, i).toFixed(1) + ' ' + Y(p.y).toFixed(1);
+    });
+    if(points.length > 1){
+      s += '<path d="' + d + ' L' + X(points[points.length-1]).toFixed(1) + ' ' + (PT+ih) +
+           ' L' + X(points[0],0).toFixed(1) + ' ' + (PT+ih) + ' Z" fill="rgba(232,182,76,.10)"/>';
+      s += '<path d="' + d + '" fill="none" stroke="#e8b64c" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>';
+    }
+    points.forEach(function(p, i){
+      var last = i === points.length - 1;
+      var cx = X(p, i), cy = Y(p.y);
+      s += '<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="' + (last ? 5 : 3.4) +
+           '" fill="' + (last ? '#e8b64c' : '#161b23') + '" stroke="#e8b64c" stroke-width="2">' +
+           '<title>' + p.tip + '</title></circle>';
+      if(last){
+        var anchor = cx > W - 70 ? 'end' : (cx < PL + 40 ? 'start' : 'middle');
+        s += '<text x="' + cx.toFixed(1) + '" y="' + (cy - 12).toFixed(1) + '" fill="#e8b64c" font-size="12" font-weight="700" text-anchor="' + anchor + '">' + fmtNum(p.y) + '</text>';
+      }
+    });
+    s += '<line x1="' + PL + '" x2="' + (PL+iw) + '" y1="' + (PT+ih) + '" y2="' + (PT+ih) + '" stroke="#242b36"/>';
+    opts.xTicks.forEach(function(tk){
+      s += '<text x="' + tk.x.toFixed(1) + '" y="' + (H - 16) + '" fill="#8f9cb1" font-size="11" text-anchor="middle">' + tk.label + '</text>';
+    });
+    if(opts.xTitle){
+      s += '<text x="' + (PL+iw/2).toFixed(1) + '" y="' + (H - 2) + '" fill="#8f9cb1" font-size="10" text-anchor="middle">' + opts.xTitle + '</text>';
+    }
+    return '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Courbe des événements">' + s + '</svg>';
+  }
+
+  function renderChart(){
+    var evs = sorted();
+    var el = $('#chart'), note = $('#chartNote');
+    if(!evs.length){
+      el.innerHTML = '<div class="empty">La courbe apparaîtra ici dès le premier événement.</div>';
+      note.textContent = '';
+      return;
+    }
+    if(mode === 'hour'){
+      var byHour = evs.slice().sort(function(a,b){
+        return (a.t.getHours()*60 + a.t.getMinutes()) - (b.t.getHours()*60 + b.t.getMinutes());
+      });
+      var pts = byHour.map(function(e){
+        return {
+          x: (e.t.getHours() + e.t.getMinutes()/60) / 24,
+          y: e.n,
+          tip: fmtNum(e.n) + ' — ' + fmtTime(e.t) + ' (' + fmtDate(e.t) + ')'
+        };
+      });
+      var ticks = [0,6,12,18,23].map(function(h){
+        return { x: PL + (W-PL-PR) * h / 24, label: h + 'h' };
+      });
+      el.innerHTML = chart(pts, { xTicks: ticks, xTitle: 'heure du jour' });
+      note.textContent = 'Chaque point = un événement, placé à son heure.';
+    } else {
+      var t0 = evs[0].t.getTime(), t1 = evs[evs.length-1].t.getTime(), span = t1 - t0;
+      var pts = evs.map(function(e){
+        return {
+          x: span > 0 ? (e.t.getTime() - t0) / span : 0,
+          y: e.n,
+          tip: fmtNum(e.n) + ' — ' + fmtDate(e.t) + ' ' + fmtTime(e.t)
+        };
+      });
+      var iw = W - PL - PR;
+      var sameDay = ymd(evs[0].t) === ymd(evs[evs.length-1].t);
+      var labelFn = sameDay
+        ? (span < 2*3600*1000 ? fmtTimeS : fmtTime)
+        : fmtShort;
+      var nT = Math.min(4, evs.length), ticks = [], lastLabel = null;
+      for(var i = 0; i < nT; i++){
+        var idx = nT === 1 ? 0 : Math.round(i * (evs.length-1) / (nT-1));
+        var lab = labelFn(evs[idx].t);
+        if(lab === lastLabel) continue;
+        lastLabel = lab;
+        ticks.push({
+          x: PL + (nT === 1 ? iw/2 : iw * i / (nT-1)),
+          label: lab
+        });
+      }
+      el.innerHTML = chart(pts, { xTicks: ticks, xTitle: sameDay ? 'heure' : 'date' });
+      note.textContent = 'Ça commence le ' + fmtDate(evs[0].t) + ' à ' + fmtTime(evs[0].t) + '.';
+    }
+  }
+
+  function render(){ renderStats(); renderChart(); renderList(); }
+
+  /* ---------- export / import ---------- */
+  function download(name, text, mime){
+    var blob = new Blob([text], { type: mime });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  }
+  function toCsv(){
+    var rows = ['numero;date;heure;iso'];
+    sorted().forEach(function(e){
+      rows.push([String(e.n).replace('.', ','), fmtDate(e.t), fmtTime(e.t), e.t.toISOString()].join(';'));
+    });
+    return '\ufeff' + rows.join('\r\n');
+  }
+
+  /* ---------- UI ---------- */
+  $('#add').addEventListener('click', add);
+  $('#num').addEventListener('keydown', function(ev){ if(ev.key === 'Enter'){ ev.preventDefault(); add(); } });
+  $('#undo').addEventListener('click', function(){
+    var evs = sorted();
+    if(!evs.length){ msg('Rien à annuler.', true); return; }
+    remove(evs[evs.length-1].id, true);
+    msg('Dernière entrée annulée.');
+    push('Annulation de la dernière entrée');
+  });
+  $('#mTime').addEventListener('click', function(){ mode='time'; $('#mTime').classList.add('on'); $('#mHour').classList.remove('on'); renderChart(); });
+  $('#mHour').addEventListener('click', function(){ mode='hour'; $('#mHour').classList.add('on'); $('#mTime').classList.remove('on'); renderChart(); });
+  $('#connect').addEventListener('click', connect);
+  $('#disconnect').addEventListener('click', function(){
+    setToken(''); refreshGhUi(); msg('Déconnecté. Les données restent dans ce navigateur.');
+  });
+  $('#csv').addEventListener('click', function(){ download('evenements.csv', toCsv(), 'text/csv;charset=utf-8'); });
+  $('#json').addEventListener('click', function(){
+    download('evenements-sauvegarde.json', JSON.stringify({ version:1, exported:new Date().toISOString(), events:state.events }, null, 1), 'application/json');
+  });
+  $('#imp').addEventListener('click', function(){ $('#file').click(); });
+  $('#file').addEventListener('change', function(ev){
+    var f = ev.target.files && ev.target.files[0];
+    if(!f) return;
+    var r = new FileReader();
+    r.onload = function(){
+      try{
+        var p = JSON.parse(String(r.result));
+        var incoming = (p && Array.isArray(p.events)) ? p.events : (Array.isArray(p) ? p : null);
+        if(!incoming) throw new Error('format');
+        var added = mergeEvents(incoming);
+        save(); render();
+        msg(added + ' entrée(s) importée(s).');
+        if(added) push('Import de ' + added + ' entrée(s)');
+      }catch(err){ msg('Fichier non reconnu.', true); }
+    };
+    r.readAsText(f);
+    ev.target.value = '';
+  });
+  $('#clr').addEventListener('click', function(){
+    if(!state.events.length){ msg('Déjà vide.'); return; }
+    if(confirm('Effacer les ' + state.events.length + ' entrées ? Cette action est définitive.')){
+      state.events = []; save(); render(); msg('Tout est effacé.'); push('Tout effacer');
+    }
+  });
+
+  /* ---------- démarrage ---------- */
+  render();
+  refreshGhUi();
+  if(token()){
+    pull().then(function(){ setSync('synchronisé', 'ok'); }).catch(function(){ setSync('hors ligne', ''); });
+  } else {
+    fetch('data.json?t=' + Date.now(), { cache:'no-store' })
+      .then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(p){
+        if(!p || !Array.isArray(p.events)) return;
+        if(mergeEvents(p.events)){ save(); render(); }
+      })
+      .catch(function(){});
+  }
+})();
+</script>
+</body>
+</html>
