@@ -30,6 +30,14 @@
   .btn:disabled{opacity:.5}
   .msg{min-height:20px;margin:10px 0 0;font-size:13px;color:var(--teal);text-align:center}
   .msg.err{color:var(--red)}
+  [hidden]{display:none !important}
+  #done{text-align:center}
+  #done .tick{width:58px;height:58px;margin:4px auto 10px;border-radius:50%;background:var(--teal);color:#0b0e13;
+       font-size:32px;font-weight:800;display:flex;align-items:center;justify-content:center}
+  #done .donev{font-size:46px;font-weight:800;margin:0;color:var(--gold);line-height:1}
+  #done .donet{margin:6px 0 0;color:var(--teal);font-size:14px;font-weight:700}
+  #done .again{border:0;background:transparent;color:var(--dim);font-size:13px;text-decoration:underline;
+       padding:12px;margin-top:6px;cursor:pointer}
   footer{color:var(--dim);font-size:11px;text-align:center;margin-top:20px;line-height:1.5}
 </style>
 </head>
@@ -37,11 +45,18 @@
 <h1>Mon intensité</h1>
 <p class="sub">Choisis un numéro de 1 à 10. Tu peux le changer avant de confirmer.</p>
 
-<section class="card">
+<section class="card" id="entry">
   <label class="lbl">Intensité (1 à 10)</label>
   <div id="pad"></div>
   <button id="send" class="btn" disabled>Confirmer</button>
   <p id="msg" class="msg" aria-live="polite"></p>
+</section>
+
+<section class="card" id="done" hidden>
+  <div class="tick">✓</div>
+  <p class="donev" id="donev">—</p>
+  <p class="donet">Enregistré</p>
+  <button id="again" class="again" type="button">Ajouter un autre point</button>
 </section>
 
 <footer>Tu ne vois aucune courbe : elle est visible seulement par la personne qui t'a envoyé ce lien.</footer>
@@ -161,10 +176,7 @@ var CR = (function(){
         });
       })
       .then(function(){
-        setMsg('Enregistré ✓ (' + v + ')');
-        sel = null;
-        var keys = document.querySelectorAll('#pad .key');
-        for(var i = 0; i < keys.length; i++) keys[i].classList.remove('on');
+        showDone(v);
       })
       .catch(function(){
         setMsg('Ça n\'a pas marché. Vérifie ta connexion et réessaie.', true);
@@ -174,6 +186,23 @@ var CR = (function(){
         busy = false;
       });
   }
+
+  function showDone(v){
+    sel = null;
+    q('#donev').textContent = String(v);
+    q('#entry').hidden = true;
+    q('#done').hidden = false;
+    var keys = document.querySelectorAll('#pad .key');
+    for(var i = 0; i < keys.length; i++) keys[i].classList.remove('on');
+    try{ window.scrollTo(0, 0); }catch(e){}
+  }
+  q('#again').addEventListener('click', function(){
+    q('#done').hidden = true;
+    q('#entry').hidden = false;
+    q('#send').disabled = true;
+    setMsg('Choisis un numéro de 1 à 10.');
+    try{ window.scrollTo(0, 0); }catch(e){}
+  });
 
   q('#send').addEventListener('click', send);
 })();
