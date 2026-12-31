@@ -7,6 +7,35 @@
 <meta name="robots" content="noindex,nofollow">
 <title>Mon intensité</title>
 <link rel="icon" href="data:,">
+<script>
+/* Chrome Android « version pour ordinateur » ignore la balise viewport : la page
+   s'affiche alors dans une colonne minuscule (980 px réduits à la largeur de l'écran).
+   On agrandit toute la page pour qu'elle remplisse l'écran du téléphone. */
+(function(){
+  function fit(){
+    var z = 1;
+    try{
+      var w = window.innerWidth || 0;
+      var sw = Math.min(screen.width || 0, screen.height || 0);
+      var vv = window.visualViewport;
+      if(w >= 700){
+        if(vv && vv.scale && vv.scale < 0.9) z = 1 / vv.scale;
+        else if(sw >= 240 && w > sw * 1.25) z = w / sw;
+      }
+    }catch(e){ z = 1; }
+    try{
+      var m = /[?&]z=([0-9.]+)/.exec(location.search);
+      if(m) z = parseFloat(m[1]) || 1;
+    }catch(e){}
+    if(!isFinite(z) || z < 1) z = 1;
+    if(z > 4) z = 4;
+    try{ document.documentElement.style.zoom = (z === 1 ? '' : String(z)); }catch(e){}
+  }
+  fit();
+  window.addEventListener('resize', fit);
+  window.addEventListener('orientationchange', function(){ setTimeout(fit, 250); });
+})();
+</script>
 <style>
   :root{
     --bg:#0e1116; --card:#161b23; --line:#242b36; --txt:#e9eef6; --dim:#8f9cb1;
