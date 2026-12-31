@@ -675,7 +675,7 @@ var CR = (function(){
       return s + '</svg>';
     }
 
-    var xs = new Array(n), ys = new Array(n), bands = [], k, j;
+    var xs = new Array(n), ys = new Array(n), bands = [], skipDot = {}, k, j;
 
     if(mode === 'moment'){
       /* blocs : points reels et series de jours sans sport (valeur 0) */
@@ -686,7 +686,7 @@ var CR = (function(){
         else { blocks.push({ z:false, i:k }); k++; }
       }
       var zN = blocks.filter(function(b){ return b.z; }).length;
-      var bandW = zN ? Math.max(26, Math.min(66, iw * 0.18)) : 0;
+      var bandW = zN ? Math.max(30, Math.min(84, iw * 0.20)) : 0;
       if(zN && zN * bandW > iw * 0.62){ bandW = Math.max(18, (iw * 0.62) / zN); }
       var freeW = Math.max(10, iw - zN * bandW);
       var totalFree = 0;
@@ -697,8 +697,8 @@ var CR = (function(){
       pos[0] = PL;
       for(k = 0; k < blocks.length - 1; k++){
         var step;
-        if(blocks[k+1].z) step = bandW;
-        else if(blocks[k].z) step = 0;
+        if(blocks[k+1].z) step = 0;          /* la bande commence au point reel precedent */
+        else if(blocks[k].z) step = bandW;   /* le point reel suivant vient apres la bande */
         else step = (totalFree > 0) ? freeW * (S[blocks[k+1].i].t - S[blocks[k].i].t) / totalFree : freeW;
         pos[k+1] = pos[k] + step;
       }
@@ -710,6 +710,7 @@ var CR = (function(){
           xs[j] = (cnt === 1) ? (x0 + x1) / 2 : x0 + pad + (bandW - 2*pad) * (j - b.a) / (cnt - 1);
         }
         bands.push({ a:b.a, b:b.b, x0:x0, x1:x1 });
+        if(cnt > 4){ for(j = b.a + 1; j < b.b; j++) skipDot[j] = 1; }   /* trop de jours : on garde les deux bouts */
       });
     } else {
       var slot = iw / n;
@@ -721,7 +722,7 @@ var CR = (function(){
     /* etiquettes de l'axe du temps */
     if(mode === 'moment'){
       var spanAll = S[n-1].t.getTime() - S[0].t.getTime();
-      var lab = (spanAll > 36*3600000) ? fmtShort : fmtTime;
+      var lab = (ymd(S[0].t) !== ymd(S[n-1].t)) ? fmtShort : fmtTime;   /* dates des que ca change de jour */
       ticks.push({ x: xs[0], label: lab(S[0].t), a: 'start' });
       if(n > 1) ticks.push({ x: xs[n-1], label: lab(S[n-1].t), a: 'end' });
       bands.forEach(function(b){
@@ -737,6 +738,18 @@ var CR = (function(){
         ticks.push({ x: xs[k4], label: S[k4].label, a: k4 === 0 ? 'start' : (k4 === n-1 ? 'end' : 'middle') });
       });
     }
+    /* on ecarte les etiquettes qui se chevauchent */
+    (function(){
+      var kept = [];
+      ticks.forEach(function(t){
+        var w = (t.size || 11) * 0.56 * String(t.label).length;
+        var a0 = t.a === 'start' ? t.x : (t.a === 'end' ? t.x - w : t.x - w/2);
+        var a1 = a0 + w, q2;
+        for(q2 = 0; q2 < kept.length; q2++){ if(a1 > kept[q2][0] - 2 && a0 < kept[q2][1] + 2) return; }
+        kept.push([a0, a1, t]);
+      });
+      ticks = kept.map(function(o){ return o[2]; });
+    })();
     s += xticks(ticks);
 
     /* la courbe : lisse, elle descend a 0 sur les jours sans sport et remonte */
@@ -749,7 +762,7 @@ var CR = (function(){
         var above = ys[i] - 8 > PT + 6;
         var vl = Math.round(S[i].v * 10) / 10;
         s += '<text x="' + xs[i].toFixed(1) + '" y="' + (above ? (ys[i]-8).toFixed(1) : (ys[i]+14).toFixed(1)) + '" fill="#b9c6d8" font-size="10" font-weight="700" text-anchor="middle">' + esc(vl % 1 === 0 ? String(vl) : num(vl.toFixed(1))) + '</text>';
-      } else {
+      } else if(!skipDot[i]) {
         s += '<circle cx="' + xs[i].toFixed(1) + '" cy="' + ys[i].toFixed(1) + '" r="2.9" fill="#0e1116" stroke="' + color + '" stroke-width="1.5" stroke-opacity="0.85"><title>' + esc(S[i].tip) + '</title></circle>';
       }
     }
