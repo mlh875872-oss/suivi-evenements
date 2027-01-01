@@ -1188,7 +1188,7 @@ var CR = (function(){
     return '\ufeff' + rows.join('\r\n');
   }
 
-  ['moment','jour','mois'].forEach(function(k){
+  ['moment','jour','mois','nb'].forEach(function(k){
     var b = q('#v' + k.charAt(0).toUpperCase() + k.slice(1));
     if(b) b.addEventListener('click', function(){ setView(k); });
   });
