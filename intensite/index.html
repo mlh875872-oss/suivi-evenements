@@ -194,7 +194,7 @@
     <button id="csv" class="ghost">Exporter en CSV</button>
     <button id="clr" class="ghost danger">Tout effacer</button>
   </div>
-  <p class="note">Tes points sont enregistrés en ligne dans ta feuille Google « Suivi événements — journal (réponses) », chiffrés. Rien à installer : tu les retrouves sur n'importe quel appareil en ouvrant ton lien privé.</p>
+  <p class="note">Tes points sont enregistrés en ligne dans ta feuille Google « Suivi événements — journal (réponses) », chiffrés. Rien n'est effacé automatiquement : chaque entrée envoyée reste dans la feuille, même ancienne. Rien à installer : tu les retrouves sur n'importe quel appareil en ouvrant ton lien privé.</p>
 </section>
 
 <footer>Page privée : les courbes sont chiffrées, seul ton lien privé les ouvre. Le lien invité, lui, ne montre rien.</footer>
@@ -307,6 +307,11 @@ var CR = (function(){
   var sel = null, selCurve = null;
   var momentDay = null;            /* jour affiche en vue Heure ; null = aujourd'hui */
   var momentZoom = 'auto';         /* 'auto' = cadrage sur l'activite ; 'day' = 0 h - 24 h */
+  var rangeMonths = 3;             /* vues Jour / Mois : 1, 3 ou 6 mois ; 0 = tout */
+  try{
+    var rm0 = localStorage.getItem('intensite-plage');
+    if(rm0 !== null){ var rmn = parseInt(rm0, 10); if(rmn === 0 || rmn === 1 || rmn === 3 || rmn === 6) rangeMonths = rmn; }
+  }catch(e){}
   var posting = false, pulling = false, lastPull = 0, firstPull = true;
   var KEYS = null, MEDK = null, GK = null, MEDPUBKEY = null, SHEET = null;
 
@@ -559,39 +564,19 @@ var CR = (function(){
     if(!list.length) return [];
     var out = [], i;
     if(mode === 'moment'){
-      /* une seule journee : chaque point a son heure exacte, la courbe revient a 0 entre deux */
+      /* une seule journee : les points sont relies entre eux par la courbe
+         (plus de retour a 0 entre deux seances) */
       var base = dayStart(day || new Date());
       var dayEnd = base.getTime() + 86400000;
       var isToday = ymd(base) === ymd(new Date());
       var endT = isToday ? Math.min(Date.now(), dayEnd) : dayEnd;
       var todays = list.filter(function(p){ return ymd(p.t) === ymd(base) && p.t.getTime() <= endT; })
                        .sort(function(a, b){ return a.t - b.t; });
-      var out = [];
-      function push0(ms){
-        if(!out.length || ms > out[out.length - 1].t.getTime() + 1000){
-          var d0 = new Date(ms);
-          out.push({ t:d0, v:0, n:0, real:false, rest:true,
-            tip:'repos · ' + fmtDate(d0) + ' ' + fmtTime(d0) + ' — 0' });
-        }
-      }
-      push0(base.getTime());
-      if(!todays.length){
-        push0(endT);
-        return out;
-      }
-      var PAD = 5 * 60000;
-      for(i = 0; i < todays.length; i++){
-        var p0 = todays[i], tp = p0.t.getTime();
-        var prevB = (i === 0) ? base.getTime() : (todays[i-1].t.getTime() + tp) / 2;
-        var nextB = (i === todays.length - 1) ? endT : (tp + todays[i+1].t.getTime()) / 2;
-        var zb = Math.max(tp - PAD, prevB);
-        if(zb > base.getTime() && zb < tp) push0(zb);
-        out.push({ t:new Date(tp), v:p0.v, n:1, real:true,
+      out = [];
+      todays.forEach(function(p0){
+        out.push({ t:new Date(p0.t.getTime()), v:p0.v, n:1, real:true,
           tip:num(p0.v) + ' · ' + fmtDate(p0.t) + ' ' + fmtTime(p0.t) });
-        var za = Math.min(tp + PAD, nextB);
-        if(za > tp && za < endT) push0(za);
-      }
-      push0(endT);
+      });
       return out;
     }
     /* jour / mois : chaque jour entier sans entree vaut 0 */
@@ -607,6 +592,14 @@ var CR = (function(){
     var maxDays = 400;
     var startMs = firstDay.getTime();
     if(endDay - startMs > (maxDays - 1) * 86400000) startMs = endDay - (maxDays - 1) * 86400000;
+    /* plage choisie : 1, 3 ou 6 mois (0 = tout). On ne fait que reduire la fenetre
+       affichee : aucune entree n'est supprimee, ni ici ni dans la feuille. */
+    if(rangeMonths > 0){
+      var eR = new Date(endDay);
+      var rsR = new Date(eR.getFullYear(), eR.getMonth() - (rangeMonths - 1), 1).getTime();
+      if(rsR > startMs) startMs = rsR;
+      if(startMs > endDay) startMs = endDay;
+    }
     var days = [], d = new Date(startMs), o;
     while(d.getTime() <= endDay){
       o = dayMap[ymd(d)];
@@ -785,8 +778,19 @@ var CR = (function(){
     })();
     s += xticks(ticks);
 
-    /* la courbe : lisse, elle revient a 0 entre deux seances et sur les jours sans sport */
-    if(kidx.length > 1) s += '<path d="' + monoRun(kxs, kys, 0, kidx.length-1) + '" fill="none" stroke="' + color + '" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>';
+    /* la courbe relie les points reellement enregistres (d'un point a l'autre).
+       En vue Jour, les jours sans sport restent des points a 0 sur l'axe : ils ne
+       cassent plus la courbe. */
+    var rk = [], rkx = [], rky = [];
+    for(i = 0; i < kidx.length; i++){
+      if(S[kidx[i]].real){ rk.push(kidx[i]); rkx.push(kxs[i]); rky.push(kys[i]); }
+    }
+    if(rkx.length > 1){
+      s += '<path d="' + monoRun(rkx, rky, 0, rkx.length-1) + '" fill="none" stroke="' + color + '" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>';
+    } else if(rkx.length === 1){
+      var sg0 = Math.max(PL, rkx[0] - 18), sg1 = Math.min(PL + iw, rkx[0] + 18);
+      s += '<path d="M' + sg0.toFixed(1) + ' ' + rky[0].toFixed(1) + ' L' + sg1.toFixed(1) + ' ' + rky[0].toFixed(1) + '" fill="none" stroke="' + color + '" stroke-width="2.6" stroke-linecap="round"/>';
+    }
 
     /* points */
     var lastLab = -999;
@@ -886,7 +890,12 @@ var CR = (function(){
               '<button class="zchip' + (momentZoom === 'auto' ? ' on' : '') + '" type="button" data-z="auto">Zoom activit\u00E9</button>' +
               '<button class="zchip' + (momentZoom === 'day' ? ' on' : '') + '" type="button" data-z="day">Journ\u00E9e 0-24 h</button>' +
             '</div>'
-          : '') +
+          : '<div class="zoomrow">' +
+              '<button class="zchip' + (rangeMonths === 1 ? ' on' : '') + '" type="button" data-r="1">1 mois</button>' +
+              '<button class="zchip' + (rangeMonths === 3 ? ' on' : '') + '" type="button" data-r="3">3 mois</button>' +
+              '<button class="zchip' + (rangeMonths === 6 ? ' on' : '') + '" type="button" data-r="6">6 mois</button>' +
+              '<button class="zchip' + (rangeMonths === 0 ? ' on' : '') + '" type="button" data-r="0">Tout</button>' +
+            '</div>') +
         (c.guest
           ? '<p class="last">' + (pts.length ? ('Dernier : ' + num(last.v) + ' · ' + fmtDate(last.t) + ' ' + fmtTime(last.t)) : 'Se remplit avec ton lien invité.') + '</p>'
           : '<div class="pad">' + padHtml() + '</div><p class="last">' + (pts.length ? ('Dernier : ' + num(last.v) + ' · ' + fmtDate(last.t) + ' ' + fmtTime(last.t)) : 'Touche un chiffre pour ajouter un point.') + '</p>');
@@ -898,7 +907,17 @@ var CR = (function(){
       Array.prototype.forEach.call(card.querySelectorAll('.zchip'), function(zb){
         zb.addEventListener('click', function(){
           var z = this.getAttribute('data-z');
-          if(z !== momentZoom){ momentZoom = z; render(); }
+          if(!z || z === momentZoom) return;
+          momentZoom = z; render();
+        });
+      });
+      Array.prototype.forEach.call(card.querySelectorAll('.zchip[data-r]'), function(rb){
+        rb.addEventListener('click', function(){
+          var r = parseInt(this.getAttribute('data-r'), 10);
+          if(isNaN(r) || r === rangeMonths) return;
+          rangeMonths = r;
+          try{ localStorage.setItem('intensite-plage', String(r)); }catch(e){}
+          render();
         });
       });
       var inp = q('.gname', card);
@@ -965,7 +984,7 @@ var CR = (function(){
     if(list.length > 10){
       var li = document.createElement('li');
       li.className = 'muted';
-      li.textContent = '+ ' + (list.length - 10) + ' entrees plus anciennes';
+      li.textContent = '+ ' + (list.length - 10) + ' entrees plus anciennes, conservees (vue Mois ou export CSV)';
       ul.appendChild(li);
     }
   }
