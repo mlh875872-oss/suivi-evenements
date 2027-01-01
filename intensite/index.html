@@ -171,6 +171,7 @@
     <button id="vMoment" class="on" type="button">Heure</button>
     <button id="vJour" type="button">Jour</button>
     <button id="vMois" type="button">Mois</button>
+    <button id="vNb" type="button">Nombre</button>
   </div>
 </section>
 
@@ -308,6 +309,8 @@ var CR = (function(){
   var momentDay = null;            /* jour affiche en vue Heure ; null = aujourd'hui */
   var momentZoom = 'auto';         /* 'auto' = cadrage sur l'activite ; 'day' = 0 h - 24 h */
   var rangeMonths = 3;             /* vues Jour / Mois : 1, 3 ou 6 mois ; 0 = tout */
+  var rangeShift = 0;              /* nombre de fenetres en arriere (0 = la plus recente) */
+  var nbMode = 'jour';             /* vue Nombre : 'jour' (saisies par jour) ou 'heure' (par heure) */
   try{
     var rm0 = localStorage.getItem('intensite-plage');
     if(rm0 !== null){ var rmn = parseInt(rm0, 10); if(rmn === 0 || rmn === 1 || rmn === 3 || rmn === 6) rangeMonths = rmn; }
@@ -559,6 +562,52 @@ var CR = (function(){
 
   /* ---------------- graphiques ---------------- */
   function dayStart(d){ return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+  /* fenetre des vues Jour et Mois : 1, 3 ou 6 mois, 0 = tout l'historique.
+     rangeShift = nombre de fenetres en arriere (0 = la plus recente). */
+  function winRange(){
+    var now = new Date();
+    if(rangeMonths > 0){
+      var eM = new Date(now.getFullYear(), now.getMonth() - rangeShift*rangeMonths + 1, 0);
+      eM.setHours(23,59,59,999);
+      var sM = new Date(eM.getFullYear(), eM.getMonth() - rangeMonths + 1, 1);
+      sM.setHours(0,0,0,0);
+      var nowEnd = dayStart(now).getTime() + 86399999;
+      return { s:sM.getTime(), e:Math.min(eM.getTime(), nowEnd) };
+    }
+    var st0 = state();
+    if(!st0.points.length) return null;
+    var mn = Infinity, mx = -Infinity;
+    st0.points.forEach(function(p){ var t = p.t.getTime(); if(t < mn) mn = t; if(t > mx) mx = t; });
+    var e2 = Math.max(dayStart(new Date(mx)).getTime(), dayStart(now).getTime() - 86400000) + 86399999;
+    return { s: dayStart(new Date(mn)).getTime(), e: e2 };
+  }
+  function firstPointMs(){
+    var st0 = state(), mn = Infinity;
+    st0.points.forEach(function(p){ var t = p.t.getTime(); if(t < mn) mn = t; });
+    return mn === Infinity ? null : dayStart(new Date(mn)).getTime();
+  }
+  function canPrev(){
+    if(rangeMonths <= 0) return false;
+    var w = winRange(), f = firstPointMs();
+    return !!w && f != null && w.s > f;
+  }
+  function isDayNav(){
+    return view === 'moment' || (view === 'nb' && nbMode === 'heure');
+  }
+  function navLabel(){
+    if(isDayNav()) return ymd(momentBase()) === ymd(new Date()) ? "Aujourd'hui · " + fmtShort(new Date()) : fmtDate(momentBase());
+    var w = winRange();
+    if(!w) return 'Aucune donnee';
+    if(view === 'mois') return fmtMonth(new Date(w.s)) + ' → ' + fmtMonth(new Date(w.e));
+    return fmtShort(new Date(w.s)) + ' → ' + fmtShort(new Date(w.e));
+  }
+  function navStep(dir){
+    if(isDayNav()){ shiftDay(dir); return; }
+    if(rangeMonths <= 0) return;
+    if(dir < 0){ if(!canPrev()) return; rangeShift++; }
+    else { if(rangeShift <= 0) return; rangeShift--; }
+    render();
+  }
   function seriesOf(pts, mode, day){
     var list = pts.slice().sort(function(a, b){ return a.t - b.t; });
     if(!list.length) return [];
@@ -579,54 +628,41 @@ var CR = (function(){
       });
       return out;
     }
-    /* jour / mois : chaque jour entier sans entree vaut 0 */
-    var dayMap = {}, firstDay = dayStart(list[0].t);
-    list.forEach(function(p){
-      var k = ymd(p.t);
-      if(!dayMap[k]) dayMap[k] = { t:dayStart(p.t), sum:0, n:0 };
-      dayMap[k].sum += p.v; dayMap[k].n++;
+    /* Jour : chaque saisie = un point a son heure, dans la fenetre affichee.
+       Mois : un point par mois (moyenne des saisies du mois). */
+    var w = winRange();
+    var inWin = list.filter(function(p){
+      var t = p.t.getTime();
+      return !w || (t >= w.s && t <= w.e);
     });
-    var today = dayStart(new Date()).getTime();
-    var lastDay = dayStart(list[list.length - 1].t).getTime();
-    var endDay = Math.max(lastDay, today - 86400000);
-    var maxDays = 400;
-    var startMs = firstDay.getTime();
-    if(endDay - startMs > (maxDays - 1) * 86400000) startMs = endDay - (maxDays - 1) * 86400000;
-    /* plage choisie : 1, 3 ou 6 mois (0 = tout). On ne fait que reduire la fenetre
-       affichee : aucune entree n'est supprimee, ni ici ni dans la feuille. */
-    if(rangeMonths > 0){
-      var eR = new Date(endDay);
-      var rsR = new Date(eR.getFullYear(), eR.getMonth() - (rangeMonths - 1), 1).getTime();
-      if(rsR > startMs) startMs = rsR;
-      if(startMs > endDay) startMs = endDay;
-    }
-    var days = [], d = new Date(startMs), o;
-    while(d.getTime() <= endDay){
-      o = dayMap[ymd(d)];
-      days.push({
-        t:new Date(d.getTime()),
-        v: o ? o.sum / o.n : 0,
-        n: o ? o.n : 0,
-        real: !!o,
-        label: fmtShort(d),
-        tip: o ? ('moyenne ' + num((o.sum / o.n).toFixed(1)) + ' · ' + fmtDate(d) + ' (' + o.n + (o.n > 1 ? ' points' : ' point') + ')')
-               : ('aucun point · ' + fmtDate(d) + ' — jour sans sport (0)')
+    if(mode === 'jour'){
+      out = inWin.map(function(p){
+        return { t:p.t, v:p.v, n:1, real:true, label:fmtShort(p.t),
+          tip:num(p.v) + ' · ' + fmtDate(p.t) + ' ' + fmtTime(p.t) };
       });
-      d.setDate(d.getDate() + 1);
+      return out;
     }
-    if(mode === 'jour') return days;
-    /* mois : moyenne des jours, les jours sans sport comptent 0 */
     var mMap = {}, mOrder = [];
-    days.forEach(function(day){
-      var k = ym(day.t);
-      if(!mMap[k]){ mMap[k] = { t:new Date(day.t.getFullYear(), day.t.getMonth(), 1), sum:0, n:0, real:0 }; mOrder.push(k); }
-      mMap[k].sum += day.v; mMap[k].n++; if(day.real) mMap[k].real++;
+    if(w){
+      var mCur = new Date(w.s);
+      mCur = new Date(mCur.getFullYear(), mCur.getMonth(), 1);
+      var mLim = new Date(w.e);
+      while(mCur.getTime() <= mLim.getTime()){
+        var kk = ym(mCur);
+        mMap[kk] = { t:new Date(mCur.getTime()), sum:0, n:0 };
+        mOrder.push(kk);
+        mCur = new Date(mCur.getFullYear(), mCur.getMonth() + 1, 1);
+      }
+    }
+    inWin.forEach(function(p){
+      var kk2 = ym(p.t), b = mMap[kk2];
+      if(b){ b.sum += p.v; b.n++; }
     });
-    return mOrder.map(function(k){
-      var b = mMap[k], avg = b.sum / b.n;
-      return { t:b.t, v:avg, n:b.n, real:b.real > 0,
-        label: fmtMonth(b.t),
-        tip: 'moyenne ' + num(avg.toFixed(1)) + ' · ' + fmtMonth(b.t) + ' sur ' + b.n + ' jours' };
+    return mOrder.map(function(kk3){
+      var b = mMap[kk3], real = b.n > 0, avg = real ? b.sum / b.n : 0;
+      return { t:b.t, v:avg, n:b.n, real:real, label:fmtMonth(b.t),
+        tip: real ? ('moyenne ' + num(avg.toFixed(1)) + ' · ' + fmtMonth(b.t) + ' (' + b.n + (b.n > 1 ? ' saisies' : ' saisie') + ')')
+                  : ('aucune saisie · ' + fmtMonth(b.t)) };
     });
   }
   function monoRun(xs, ys, from, to){
@@ -646,6 +682,73 @@ var CR = (function(){
            ',' + xs[i+1].toFixed(1) + ' ' + ys[i+1].toFixed(1);
     }
     return d;
+  }
+  /* ---- vue Nombre : combien de saisies par jour / par heure ---- */
+  function hourBars(pts){
+    var base = momentBase(), counts = [], i;
+    for(i = 0; i < 24; i++) counts.push(0);
+    pts.forEach(function(p){ if(ymd(p.t) === ymd(base)) counts[p.t.getHours()]++; });
+    var bars = [];
+    for(i = 0; i < 24; i++){
+      bars.push({ label: i + 'h', n: counts[i],
+        tip: counts[i] + (counts[i] > 1 ? ' saisies' : ' saisie') + ' · ' + i + 'h-00 a ' + i + 'h-59 · ' + fmtDate(base) });
+    }
+    return bars;
+  }
+  function dayBars(pts){
+    var w = winRange(), bars = [];
+    if(!w) return bars;
+    var map = {}, days = [];
+    var d = new Date(w.s);
+    d = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    var e = new Date(w.e), k;
+    while(d.getTime() <= e.getTime()){
+      k = ymd(d); map[k] = 0; days.push(new Date(d.getTime()));
+      d.setDate(d.getDate() + 1);
+    }
+    if(days.length > 400){ days = days.slice(days.length - 400); }
+    pts.forEach(function(p){ var kk = ymd(p.t); if(map[kk] != null && map[kk] !== undefined) map[kk]++; });
+    days.forEach(function(dt){
+      var n = map[ymd(dt)] || 0;
+      bars.push({ label: fmtShort(dt), n: n,
+        tip: n + (n > 1 ? ' saisies' : ' saisie') + ' · ' + fmtDate(dt) });
+    });
+    return bars;
+  }
+  function countSvg(bars, color){
+    var W = 340, H = 200, PL = 34, PR = 14, PT = 15, PB = 31;
+    var iw = W - PL - PR, ih = H - PT - PB;
+    var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="xMidYMid meet" role="img">';
+    var n = bars.length, i, maxN = 1;
+    bars.forEach(function(b){ if(b.n > maxN) maxN = b.n; });
+    var step = Math.max(1, Math.ceil(maxN / 4)), top = Math.ceil(maxN / step) * step;
+    function Y(v){ return PT + ih - (v / top) * ih; }
+    for(var v = 0; v <= top; v += step){
+      var y = Y(v);
+      s += '<line x1="' + PL + '" x2="' + (PL+iw) + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) + '" stroke="' + (v === 0 ? '#2b3442' : '#1b222c') + '" stroke-width="1"/>';
+      s += '<text x="' + (PL-9) + '" y="' + (y+3.5).toFixed(1) + '" fill="#8f9cb1" font-size="11" text-anchor="end">' + v + '</text>';
+    }
+    s += '<line x1="' + PL + '" x2="' + PL + '" y1="' + (PT-3) + '" y2="' + (PT+ih) + '" stroke="#54637b" stroke-width="1.5"/>';
+    s += '<line x1="' + PL + '" x2="' + (PL+iw) + '" y1="' + (PT+ih) + '" y2="' + (PT+ih) + '" stroke="#54637b" stroke-width="1.5"/>';
+    if(!n) return s + '</svg>';
+    var slot = iw / n, bw = Math.max(1.5, Math.min(26, slot * 0.66));
+    var total = 0;
+    bars.forEach(function(b, k){
+      total += b.n;
+      if(b.n <= 0) return;
+      var x = PL + slot*k + slot/2, y = Y(b.n), h = (PT + ih) - y;
+      s += '<rect x="' + (x-bw/2).toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(1.5, h).toFixed(1) + '" rx="2" fill="' + color + '" fill-opacity="0.9"><title>' + esc(b.tip) + '</title></rect>';
+      if(slot >= 15) s += '<text x="' + x.toFixed(1) + '" y="' + (y-4).toFixed(1) + '" fill="#b9c6d8" font-size="10" font-weight="700" text-anchor="middle">' + b.n + '</text>';
+    });
+    if(!total) s += '<text x="' + (PL + iw/2) + '" y="' + (PT + ih/2) + '" fill="#8f9cb1" font-size="12" text-anchor="middle">aucune saisie</text>';
+    var idx = [];
+    if(n <= 26){ for(i = 0; i < n; i += 6) idx.push(i); if(idx[idx.length-1] !== n-1 && n-1-idx[idx.length-1] >= 2) idx.push(n-1); }
+    else { [0, Math.round((n-1)/3), Math.round(2*(n-1)/3), n-1].forEach(function(k2){ if(idx.indexOf(k2) < 0) idx.push(k2); }); }
+    idx.forEach(function(k3){
+      var x2 = PL + slot*k3 + slot/2;
+      s += '<text x="' + x2.toFixed(1) + '" y="' + (PT+ih+18) + '" fill="#8f9cb1" font-size="11" text-anchor="' + (k3 === 0 ? 'start' : (k3 === n-1 ? 'end' : 'middle')) + '">' + esc(bars[k3].label) + '</text>';
+    });
+    return s + '</svg>';
   }
   function chartSvg(pts, color, mode, tall, day){
     var W = 340, H = tall ? 246 : 200;
@@ -870,6 +973,9 @@ var CR = (function(){
       var card = document.createElement('section');
       card.className = 'card gcard' + (c.guest ? ' guest' : '') + (soloOn && c.guest ? ' solo' : '');
       card.setAttribute('data-id', c.id);
+      var nbHour = (view === 'nb' && nbMode === 'heure');
+      var prevDis = isDayNav() ? false : !canPrev();
+      var nextDis = isDayNav() ? (ymd(momentBase()) === ymd(new Date())) : (rangeShift <= 0 || rangeMonths <= 0);
       card.innerHTML =
         '<div class="head">' +
           (c.guest ? '<span class="tag inv">Invité</span>' : '<span class="dot" style="background:' + color + '"></span>') +
@@ -877,33 +983,46 @@ var CR = (function(){
           '<span class="gcount">' + pts.length + (pts.length > 1 ? ' pts' : ' pt') + '</span>' +
           (c.guest ? '' : '<button class="del" type="button" aria-label="Supprimer la courbe">\u00D7</button>') +
         '</div>' +
-        (view === 'moment'
-          ? '<div class="daynav">' +
-              '<button class="dnav dprev" type="button" aria-label="Jour precedent">\u2039</button>' +
-              '<span class="dlabel">' + (ymd(momentBase()) === ymd(new Date()) ? "Aujourd'hui · " + fmtShort(new Date()) : fmtDate(momentBase())) + '</span>' +
-              '<button class="dnav dnext" type="button" aria-label="Jour suivant"' + (ymd(momentBase()) === ymd(new Date()) ? ' disabled' : '') + '>\u203A</button>' +
-            '</div>'
-          : '') +
+        '<div class="daynav">' +
+          '<button class="dnav dprev" type="button" aria-label="Periode precedente"' + (prevDis ? ' disabled' : '') + '>\u2039</button>' +
+          '<span class="dlabel">' + esc(navLabel()) + '</span>' +
+          '<button class="dnav dnext" type="button" aria-label="Periode suivante"' + (nextDis ? ' disabled' : '') + '>\u203A</button>' +
+        '</div>' +
         '<div class="chart"></div>' +
         (view === 'moment'
           ? '<div class="zoomrow">' +
               '<button class="zchip' + (momentZoom === 'auto' ? ' on' : '') + '" type="button" data-z="auto">Zoom activit\u00E9</button>' +
               '<button class="zchip' + (momentZoom === 'day' ? ' on' : '') + '" type="button" data-z="day">Journ\u00E9e 0-24 h</button>' +
             '</div>'
-          : '<div class="zoomrow">' +
-              '<button class="zchip' + (rangeMonths === 1 ? ' on' : '') + '" type="button" data-r="1">1 mois</button>' +
-              '<button class="zchip' + (rangeMonths === 3 ? ' on' : '') + '" type="button" data-r="3">3 mois</button>' +
-              '<button class="zchip' + (rangeMonths === 6 ? ' on' : '') + '" type="button" data-r="6">6 mois</button>' +
-              '<button class="zchip' + (rangeMonths === 0 ? ' on' : '') + '" type="button" data-r="0">Tout</button>' +
-            '</div>') +
+          : view === 'nb'
+            ? '<div class="zoomrow">' +
+                '<button class="zchip' + (nbMode === 'jour' ? ' on' : '') + '" type="button" data-nb="jour">Par jour</button>' +
+                '<button class="zchip' + (nbMode === 'heure' ? ' on' : '') + '" type="button" data-nb="heure">Par heure</button>' +
+              '</div>' +
+              (nbMode === 'jour'
+                ? '<div class="zoomrow">' +
+                    '<button class="zchip' + (rangeMonths === 1 ? ' on' : '') + '" type="button" data-r="1">1 mois</button>' +
+                    '<button class="zchip' + (rangeMonths === 3 ? ' on' : '') + '" type="button" data-r="3">3 mois</button>' +
+                    '<button class="zchip' + (rangeMonths === 6 ? ' on' : '') + '" type="button" data-r="6">6 mois</button>' +
+                    '<button class="zchip' + (rangeMonths === 0 ? ' on' : '') + '" type="button" data-r="0">Tout</button>' +
+                  '</div>'
+                : '')
+            : '<div class="zoomrow">' +
+                '<button class="zchip' + (rangeMonths === 1 ? ' on' : '') + '" type="button" data-r="1">1 mois</button>' +
+                '<button class="zchip' + (rangeMonths === 3 ? ' on' : '') + '" type="button" data-r="3">3 mois</button>' +
+                '<button class="zchip' + (rangeMonths === 6 ? ' on' : '') + '" type="button" data-r="6">6 mois</button>' +
+                '<button class="zchip' + (rangeMonths === 0 ? ' on' : '') + '" type="button" data-r="0">Tout</button>' +
+              '</div>') +
         (c.guest
           ? '<p class="last">' + (pts.length ? ('Dernier : ' + num(last.v) + ' · ' + fmtDate(last.t) + ' ' + fmtTime(last.t)) : 'Se remplit avec ton lien invité.') + '</p>'
           : '<div class="pad">' + padHtml() + '</div><p class="last">' + (pts.length ? ('Dernier : ' + num(last.v) + ' · ' + fmtDate(last.t) + ' ' + fmtTime(last.t)) : 'Touche un chiffre pour ajouter un point.') + '</p>');
-      q('.chart', card).innerHTML = chartSvg(pts, color, view, soloOn && c.guest, momentBase());
+      q('.chart', card).innerHTML = (view === 'nb')
+        ? countSvg(nbMode === 'heure' ? hourBars(pts) : dayBars(pts), color)
+        : chartSvg(pts, color, view, soloOn && c.guest, momentBase());
 
       var dp = q('.dprev', card), dn = q('.dnext', card);
-      if(dp) dp.addEventListener('click', function(){ shiftDay(-1); });
-      if(dn) dn.addEventListener('click', function(){ shiftDay(1); });
+      if(dp) dp.addEventListener('click', function(){ navStep(-1); });
+      if(dn) dn.addEventListener('click', function(){ navStep(1); });
       Array.prototype.forEach.call(card.querySelectorAll('.zchip'), function(zb){
         zb.addEventListener('click', function(){
           var z = this.getAttribute('data-z');
@@ -911,11 +1030,18 @@ var CR = (function(){
           momentZoom = z; render();
         });
       });
+      Array.prototype.forEach.call(card.querySelectorAll('.zchip[data-nb]'), function(nb){
+        nb.addEventListener('click', function(){
+          var m = this.getAttribute('data-nb');
+          if(!m || m === nbMode) return;
+          nbMode = m; rangeShift = 0; render();
+        });
+      });
       Array.prototype.forEach.call(card.querySelectorAll('.zchip[data-r]'), function(rb){
         rb.addEventListener('click', function(){
           var r = parseInt(this.getAttribute('data-r'), 10);
           if(isNaN(r) || r === rangeMonths) return;
-          rangeMonths = r;
+          rangeMonths = r; rangeShift = 0;
           try{ localStorage.setItem('intensite-plage', String(r)); }catch(e){}
           render();
         });
@@ -990,9 +1116,9 @@ var CR = (function(){
   }
 
   function setView(v){
-    view = (v === 'jour' || v === 'mois') ? v : 'moment';
+    view = (v === 'jour' || v === 'mois' || v === 'nb') ? v : 'moment';
     try{ localStorage.setItem('intensite-vue', view); }catch(e){}
-    ['moment','jour','mois'].forEach(function(k){
+    ['moment','jour','mois','nb'].forEach(function(k){
       var b = q('#v' + k.charAt(0).toUpperCase() + k.slice(1));
       if(b) b.classList.toggle('on', k === view);
     });
